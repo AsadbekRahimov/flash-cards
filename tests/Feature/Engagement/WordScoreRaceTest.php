@@ -210,7 +210,7 @@ it('holds the last slot and the cap of a day against parallel answers', function
     $before = $what === 'slot' ? null : new CardStateBefore(RepetitionState::Review, 9, $now->subDays(9)->subHour());
     $source = $what === 'slot' ? ScoreSource::LessonReview : ScoreSource::Training;
 
-    $results = GameRace::run(array_map(fn (int $lexeme): Closure => fn (): array => DB::transaction(function () use ($learner, $lexeme, $before, $now): array {
+    $results = GameRace::run(array_map(fn (int $lexeme): Closure => fn (): array => DB::transaction(function () use ($learner, $lexeme, $before, $source, $now): array {
         $outcome = app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexeme, $lexeme, $source, 1, AnswerVerdict::Passed, $before, Plan::Free, $now));
         usleep(30_000); // the rest of the answer, the locks held
 

@@ -48,8 +48,8 @@ use LogicException;
  *      (60 s of slack), the due was not paid for yet (`last_credit_due_at`) and the card was not studied earlier the same rating day -
  *      `long` when the interval before was at least `long_interval_days`. Otherwise `early` / `same_cycle` / `not_due`: the attempt is
  *      spent, nothing is credited;
- *   6. a credit: the day row `learner_score_days` FOR UPDATE (the first credit of the day fixes the week and the month first -
- *      {@see ScorePeriodService::fixDay()} - and creates the row with their categories and versions), the journal row
+ *   6. a credit: the day row `learner_score_days` FOR UPDATE ({@see ScoreDayLocker}: the first credit of the day fixes the week and the
+ *      month first and creates the row with their categories and versions), the journal row
  *      `score_credits` (ON CONFLICT DO NOTHING on `(learner_id, rating_day, lexeme_id)`: the database's guarantee behind the lock), the
  *      two counts updated from the locked values - the slot of the kind is spent while the category's limit is not reached, the points
  *      are what is left under the day cap of the word points (the practice points of the day sit on top of it, docs/44 §2.2), a count
@@ -83,7 +83,7 @@ final class WordScoreService implements AnswerScoreRecorder
 
     public function __construct(
         private readonly ScoreRules $rules,
-        private readonly ScorePeriodService $periods,
+        private readonly ScoreDayLocker $days,
     ) {}
 
     public function records(): bool
@@ -289,7 +289,7 @@ final class WordScoreService implements AnswerScoreRecorder
      */
     private function credit(ScoredAnswer $answer, ScoreKind $kind, string $day, CarbonImmutable $now, array $lexemeChanges, ?LearnerLexeme $lexeme): WordScoreOutcome
     {
-        [$row, $firstOfWeek, $firstOfDay] = $this->lockDay($answer, $day, $now);
+        [$row, $firstOfWeek, $firstOfDay] = $this->days->lockOrCreate($answer->learnerId, $day, $answer->plan(...), $now);
 
         $weekVersion = (int) $row->week_version;
         $monthVersion = (int) $row->month_version;
@@ -318,7 +318,7 @@ final class WordScoreService implements AnswerScoreRecorder
             $category = self::category($row->getAttribute("{$prefix}_category"));
             $rules = $version >= 2 ? $this->rules->version($version) : null;
 
-            $before = self::countOf($row, $prefix);
+            $before = ScoreCount::fromDayRow($row, $prefix);
             $added[$prefix] = 0;
 
             if ($rules === null) {
@@ -410,78 +410,9 @@ final class WordScoreService implements AnswerScoreRecorder
         );
     }
 
-    /** One count of the day row as a value (`week` or `month`). */
-    public static function countOf(LearnerScoreDay $row, string $prefix): ScoreCount
-    {
-        return new ScoreCount(
-            points: (int) $row->getAttribute("{$prefix}_points"),
-            new: (int) $row->getAttribute("{$prefix}_new"),
-            review: (int) $row->getAttribute("{$prefix}_review"),
-            long: (int) $row->getAttribute("{$prefix}_long"),
-            cappedAt: $row->getAttribute("{$prefix}_capped_at") === null ? null : 'set',
-            practice: (int) $row->getAttribute("{$prefix}_practice"),
-            practiceSessions: (int) $row->getAttribute("{$prefix}_practice_sessions"),
-        );
-    }
-
-    /**
-     * The day row of the rating day, locked; created on the first credit of the day with the category and the version of its week and
-     * month (fixed here when they are not yet). A row inserted by this call is locked by its insert and known whole - it is not read
-     * back; one a parallel answer inserted first is read again under the lock.
-     *
-     * @return array{0: LearnerScoreDay, 1: bool, 2: bool} the row, whether this call fixed the week, whether it created the row
-     */
-    private function lockDay(ScoredAnswer $answer, string $day, CarbonImmutable $now): array
-    {
-        $row = $this->lockedDay($answer->learnerId, $day);
-        if ($row !== null) {
-            return [$row, false, false];
-        }
-
-        $fixed = $this->periods->fixDay($answer->learnerId, CarbonImmutable::parse($day, $this->rules->timezone()), ScoreCategory::fromPlan($answer->plan()), $now);
-
-        $attributes = [
-            'learner_id' => $answer->learnerId,
-            'rating_day' => StoredDate::of($day),
-            'week_starts_on' => StoredDate::of($fixed['week']->startsOn),
-            'week_category' => $fixed['week']->category->value,
-            'week_version' => $fixed['week']->rulesVersion,
-            'month_starts_on' => StoredDate::of($fixed['month']->startsOn),
-            'month_category' => $fixed['month']->category->value,
-            'month_version' => $fixed['month']->rulesVersion,
-            'raw_points' => 0, 'new_count' => 0, 'review_count' => 0, 'long_count' => 0, 'practice_count' => 0, 'practice_raw' => 0,
-            'week_points' => 0, 'week_new' => 0, 'week_review' => 0, 'week_long' => 0, 'week_capped_at' => null, 'week_practice_sessions' => 0, 'week_practice' => 0,
-            'month_points' => 0, 'month_new' => 0, 'month_review' => 0, 'month_long' => 0, 'month_capped_at' => null, 'month_practice_sessions' => 0, 'month_practice' => 0,
-            'revision' => 0,
-            'created_at' => self::timestamp($now),
-            'updated_at' => self::timestamp($now),
-        ];
-
-        if (LearnerScoreDay::query()->insertOrIgnore($attributes) > 0) {
-            return [(new LearnerScoreDay)->newFromBuilder($attributes), $fixed['week']->created, true];
-        }
-
-        $row = $this->lockedDay($answer->learnerId, $day)
-            ?? throw new LogicException("learner_score_days: no row of learner {$answer->learnerId} on {$day} after the insert.");
-
-        return [$row, $fixed['week']->created, false];
-    }
-
     private static function category(mixed $value): ScoreCategory
     {
         return $value instanceof ScoreCategory ? $value : ScoreCategory::from((string) $value);
-    }
-
-    private function lockedDay(int $learnerId, string $day): ?LearnerScoreDay
-    {
-        /** @var LearnerScoreDay|null $row */
-        $row = LearnerScoreDay::query()
-            ->where('learner_id', $learnerId)
-            ->where('rating_day', StoredDate::of($day))
-            ->lockForUpdate()
-            ->first();
-
-        return $row;
     }
 
     private function lockLexeme(int $learnerId, int $lexemeId): ?LearnerLexeme

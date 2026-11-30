@@ -458,7 +458,8 @@ it('records score.credited once per rating day: learners, credits, percentiles a
     foreach ([[10, null], [50, null], [100, now()]] as [$points, $capped]) {
         lavDay(lavLearner(), $yesterday, $points, 'free', ['week_capped_at' => $capped, 'month_capped_at' => $capped, 'new_count' => 2, 'review_count' => 1]);
     }
-    lavDay(lavLearner(), $yesterday, 150, 'pro', ['week_capped_at' => now(), 'month_capped_at' => now(), 'new_count' => 30, 'review_count' => 30]);
+    // The Pro learner also played a paid practice session of 20 (docs/44): a credit of the day, 20 practice points in the month.
+    lavDay(lavLearner(), $yesterday, 170, 'pro', ['week_capped_at' => now(), 'month_capped_at' => now(), 'new_count' => 30, 'review_count' => 30, 'practice_count' => 1, 'practice_raw' => 25, 'week_practice' => 20, 'month_practice' => 20, 'week_practice_sessions' => 1, 'month_practice_sessions' => 1]);
     lavDay(lavLearner(), '2027-02-03', 70); // today: not reported
 
     $this->artisan('leagues:report-score-day')->assertSuccessful();
@@ -469,11 +470,13 @@ it('records score.credited once per rating day: learners, credits, percentiles a
     expect($events)->toHaveCount(1)
         ->and($events[0]->learner_id)->toBeNull()
         ->and($events[0]->props)->toMatchArray([
-            'rating_day' => $yesterday, 'learners' => 4, 'credits' => 69,
-            'free_learners' => 3, 'free_credits' => 9, 'pro_learners' => 1, 'pro_credits' => 60,
+            'rating_day' => $yesterday, 'learners' => 4, 'credits' => 70,
+            'free_learners' => 3, 'free_credits' => 9, 'pro_learners' => 1, 'pro_credits' => 61,
             'week_free_p50' => 50, 'week_free_p90' => 100, 'week_free_capped_share' => 0.333,
-            'month_pro_p50' => 150, 'month_pro_p90' => 150, 'month_pro_capped_share' => 1,
-        ]);
+            'month_pro_p50' => 170, 'month_pro_p90' => 170, 'month_pro_capped_share' => 1,
+            'practice_points' => 20,
+        ])
+        ->and(count($events[0]->props))->toBeLessThanOrEqual(20); // ProductEventRecorder::MAX_PROPS: nothing of the summary may be cut
 
     // Another day is its own event; the points off - nothing at all.
     $this->artisan('leagues:report-score-day', ['--day' => '2027-02-03'])->assertSuccessful();

@@ -64,7 +64,7 @@ final class PracticeSessionResource extends TwaResource
     }
 
     /**
-     * @return array{total: int, answered: int, correct_first: int, typos: int, hints: int, mismatches: int|null, duration_ms: int, finish_reason: string, retry_available: bool, mistakes: list<array{element_id: string, kind: string, label: string, your_answer: string|null, verdict: string}>, score?: int, best_score?: int|null, is_record?: bool}
+     * @return array{total: int, answered: int, correct_first: int, typos: int, hints: int, mismatches: int|null, duration_ms: int, finish_reason: string, retry_available: bool, mistakes: list<array{element_id: string, kind: string, label: string, your_answer: string|null, verdict: string}>, rating: array{earned: int, week: int|null, month: int|null, reason: string}|null, score?: int, best_score?: int|null, is_record?: bool}
      */
     public static function summary(SummaryView $summary): array
     {
@@ -79,6 +79,8 @@ final class PracticeSessionResource extends TwaResource
             'finish_reason' => $summary->finishReason,
             'retry_available' => $summary->retryAvailable,
             'mistakes' => $summary->mistakes,
+            // The rating points of the session (docs/44 §2.2): null until settled (points off, before the release, the periods on v1).
+            'rating' => $summary->rating,
         ];
         // Only a timed game has them: the pairs, the best score now, whether this game set it.
         if ($summary->score !== null) {

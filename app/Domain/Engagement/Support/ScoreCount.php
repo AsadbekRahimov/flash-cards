@@ -9,6 +9,7 @@ use App\Domain\Engagement\Enums\ScoreCategory;
 use App\Domain\Engagement\Enums\ScoreKind;
 use App\Domain\Engagement\Services\Scoring\ScoreCorrectionService;
 use App\Domain\Engagement\Services\Scoring\WordScoreService;
+use App\Models\LearnerScoreDay;
 
 /**
  * One count (weekly or monthly) of a rating day (docs/32 §3.4, docs/44 §3.1) as a value, and the pure rule that adds one credit to it -
@@ -38,6 +39,20 @@ final readonly class ScoreCount
         public int $practice = 0,
         public int $practiceSessions = 0,
     ) {}
+
+    /** One count (`week` or `month`) of a day row as a value. */
+    public static function fromDayRow(LearnerScoreDay $row, string $prefix): self
+    {
+        return new self(
+            points: (int) $row->getAttribute("{$prefix}_points"),
+            new: (int) $row->getAttribute("{$prefix}_new"),
+            review: (int) $row->getAttribute("{$prefix}_review"),
+            long: (int) $row->getAttribute("{$prefix}_long"),
+            cappedAt: $row->getAttribute("{$prefix}_capped_at") === null ? null : 'set',
+            practice: (int) $row->getAttribute("{$prefix}_practice"),
+            practiceSessions: (int) $row->getAttribute("{$prefix}_practice_sessions"),
+        );
+    }
 
     /** The word points of the count: everything but the practice. */
     public function wordPoints(): int

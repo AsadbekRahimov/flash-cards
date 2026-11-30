@@ -6,12 +6,16 @@ namespace App\Domain\Practice\Services;
 
 use App\Domain\Analytics\Enums\ProductEventName;
 use App\Domain\Analytics\Services\ProductEventRecorder;
+use App\Domain\Billing\Enums\Plan;
+use App\Domain\Billing\Services\EntitlementResolver;
 use App\Domain\Localization\Services\LocaleResolver;
+use App\Domain\Practice\Contracts\SessionScoreRecorder;
 use App\Domain\Practice\DTO\AnswerOutcome;
 use App\Domain\Practice\DTO\ElementState;
 use App\Domain\Practice\DTO\LocaleSet;
 use App\Domain\Practice\DTO\MaterialScope;
 use App\Domain\Practice\DTO\RetryMaterial;
+use App\Domain\Practice\DTO\ScoredSession;
 use App\Domain\Practice\DTO\SessionView;
 use App\Domain\Practice\DTO\Snapshot;
 use App\Domain\Practice\DTO\SnapshotElement;
@@ -75,6 +79,8 @@ final class PracticeSessionService
         private readonly ProductEventRecorder $events,
         private readonly PracticeLimits $limits,
         private readonly PracticeRecords $records,
+        private readonly SessionScoreRecorder $scores,
+        private readonly EntitlementResolver $entitlements,
     ) {}
 
     /**
@@ -936,6 +942,8 @@ final class PracticeSessionService
         ];
         if ($completed) {
             $updates += ['status' => SessionStatus::Finished, 'finish_reason' => FinishReason::Completed, 'finished_at' => $now, 'active_learner_id' => null];
+            // The rating points of the finished session (docs/44 §3.2), after the record (the order of the locks), in the same UPDATE.
+            $updates += $this->settle($session, $snapshot, $state, FinishReason::Completed, $learner, $now);
         }
 
         $session->forceFill($updates)->save();
@@ -1015,6 +1023,7 @@ final class PracticeSessionService
         $completed = $snapshot->count() <= (int) $state['current'];
         if ($completed) {
             $updates += ['status' => SessionStatus::Finished, 'finish_reason' => FinishReason::Completed, 'finished_at' => $now, 'active_learner_id' => null];
+            $updates += $this->settle($session, $snapshot, $state, FinishReason::Completed, $learner, $now);
         }
         $session->forceFill($updates)->save();
 
@@ -1051,9 +1060,72 @@ final class PracticeSessionService
             $state['timed'] = [...(array) ($state['timed'] ?? []), 'is_record' => $this->records->record($session->learner_id, $session->mode, $session->score, $session->id, $now)];
             $updates['state'] = $state;
         }
+        // The rating points (docs/44 §3.2): after the record (the order of the locks `practice_sessions → practice_records → learner_score_days`).
+        $updates += $this->settle($session, Snapshot::fromArray($session->snapshot), $session->state, $reason, $learner, $now);
         $session->forceFill($updates)->save();
 
         DB::afterCommit(fn () => $this->recordFinished($session, $reason, $learner));
+    }
+
+    /**
+     * The rating points of a session that ends now (docs/44 §2.2, §3.2), under the lock of its row, after `practice_records`: the first-try
+     * right elements of the session ({@see earned()}) go to the recorder - a session played to its end (`completed` / `time_over`) that is
+     * not a retry of the mistakes is paid, the others are settled with nothing - and the outcome comes back as the `rating_*` columns of the
+     * finishing UPDATE (so the summary of a finished session needs no read of the journal). With the points off not a statement is run and
+     * the columns stay NULL ("never settled"). The plan is asked only by the first credit of a rating day (the entitlement is cached).
+     *
+     * @param  array<string, mixed>  $state  the state of the session as it is being written
+     * @return array<string, int|null>
+     */
+    private function settle(PracticeSession $session, Snapshot $snapshot, array $state, FinishReason $reason, ?Learner $learner, CarbonImmutable $now): array
+    {
+        if (! $this->scores->recordsPractice()) {
+            return [];
+        }
+
+        $learnerId = (int) $session->learner_id;
+        $outcome = $this->scores->recordSession(new ScoredSession(
+            learnerId: $learnerId,
+            sessionId: (int) $session->id,
+            mode: $session->mode,
+            earned: self::earned($snapshot, $state),
+            eligible: ($reason === FinishReason::Completed || $reason === FinishReason::TimeOver) && $session->retry_of_session_id === null,
+            plan: fn (): Plan => $this->entitlements->for($learner ?? Learner::query()->findOrFail($learnerId), $now)->plan,
+            now: $now,
+        ));
+
+        return $outcome->sessionColumns();
+    }
+
+    /**
+     * The first-try right elements of a session (docs/44 §2.2, owner's decision О3): a task, a word of a dictation or a pair answered right
+     * at the first try - a typo counts (В8), a right answer after a wrong one, a skip and a replaced element do not. Of a round of pairs,
+     * the matches whose word was never mismatched (`matched` less `wrong_left`), also of a round the clock cut short. From the state in
+     * hand: no statement.
+     *
+     * @param  array<string, mixed>  $state
+     */
+    public static function earned(Snapshot $snapshot, array $state): int
+    {
+        $earned = 0;
+        foreach ($snapshot->elements as $element) {
+            if ($element->isPairsRound()) {
+                $extra = $state['pairs'][$element->id] ?? [];
+                $matched = is_array($extra) ? array_keys((array) ($extra['matched'] ?? [])) : [];
+                $wrong = is_array($extra) ? (array) ($extra['wrong_left'] ?? []) : [];
+                $earned += count(array_diff($matched, $wrong));
+
+                continue;
+            }
+
+            $stored = $state['elements'][$element->id] ?? null;
+            $element = ElementState::fromStored(is_array($stored) ? $stored : null);
+            if ($element->answered && $element->first && ($element->verdict === Verdict::Correct || $element->verdict === Verdict::Typo)) {
+                $earned++;
+            }
+        }
+
+        return $earned;
     }
 
     /**
@@ -1243,6 +1315,7 @@ final class PracticeSessionService
             finishReason: ($session->finish_reason ?? FinishReason::Completed)->value,
             retryAvailable: $this->retryAvailable($session, $learner),
             mistakes: $mistakes,
+            rating: $this->rating($session),
         );
     }
 
@@ -1275,7 +1348,22 @@ final class PracticeSessionService
             score: $session->score,
             bestScore: $this->records->best($learner->id, $session->mode)?->best_score,
             isRecord: ($timed['is_record'] ?? false) === true,
+            rating: $this->rating($session),
         );
+    }
+
+    /**
+     * The `rating` block of the summary from the columns the finish wrote (docs/44 §3.2): no statement. A session the rules do not pay (a
+     * retry, dropped before its end) says so whatever it earned.
+     *
+     * @return array{earned: int, week: int|null, month: int|null, reason: string}|null
+     */
+    private function rating(PracticeSession $session): ?array
+    {
+        $paid = $session->retry_of_session_id === null
+            && ($session->finish_reason === FinishReason::Completed || $session->finish_reason === FinishReason::TimeOver);
+
+        return SummaryView::rating($session->rating_earned, $session->rating_week, $session->rating_month, $paid);
     }
 
     private function timedSeconds(): int
