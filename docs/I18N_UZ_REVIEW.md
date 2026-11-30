@@ -4584,8 +4584,8 @@ docs/36 §3б и §4б: у каждого сообщения бота, посл�
 
 | Ключ | uz | ru |
 |---|---|---|
-| `reminders.lesson_nudge.text` | «:lesson» darsi tugadi: :count ta yangi so'z. Ularni «Vaqtga juftlar» o'yinida mustahkamlang — bir daqiqa, va so'zlar yaxshiroq esda qoladi. | Урок «:lesson» пройден: :count новое слово. Закрепите его в игре «Пары на время» — одна минута, и слово запомнится лучше.\|… :count новых слова. Закрепите их …\|… :count новых слов. Закрепите их … |
-| `reminders.lesson_nudge.text_untitled` | Dars tugadi: :count ta yangi so'z. Ularni «Vaqtga juftlar» o'yinida mustahkamlang — bir daqiqa, va so'zlar yaxshiroq esda qoladi. | Урок пройден: :count новое слово. … (то же без названия урока) |
+| `reminders.lesson_nudge.text` | «:lesson» darsi tugadi: :count ta yangi so'z. Ularni «Vaqtga juftlar» o'yinida mustahkamlang — bir daqiqa, o'yin uchun 20 tagacha reyting bali. | Урок «:lesson» пройден: :count новое слово. Закрепите его в игре «Пары на время» — одна минута, до 20 баллов рейтинга за игру.\|… :count новых слова. Закрепите их …\|… :count новых слов. Закрепите их … |
+| `reminders.lesson_nudge.text_untitled` | Dars tugadi: :count ta yangi so'z. Ularni «Vaqtga juftlar» o'yinida mustahkamlang — bir daqiqa, o'yin uchun 20 tagacha reyting bali. | Урок пройден: :count новое слово. … (то же без названия урока) |
 | `buttons.lesson_game` | 🎮 O'yinda mustahkamlash | 🎮 Закрепить в игре |
 
 Подвал «Eslatma vaqtini o'zgartirish yoki eslatmalarni o'chirish uchun /settings buyrug'ini yuboring.» — тот же, что у остальных напоминаний.
@@ -4772,6 +4772,27 @@ Free; иначе нейтральная строка и кнопка «Keyingi d
 | `score.today.month` | Oylik reytingga: {points} | В рейтинг месяца: {points} |
 | `score.today.week_capped` | Haftalik reytingga bugun maksimum, oylik reytingga yana {points} | В недельный рейтинг на сегодня максимум, в рейтинг месяца ещё {points} (у месяца свой остаток дня) |
 | `score.today.week_capped_month_open` | Haftalik reytingga bugun maksimum, oylik reytingga ballar hali qo'shiladi | В недельный рейтинг на сегодня максимум, в рейтинг месяца баллы ещё идут (месяц без потолка дня) |
+| `score.today.words` | So'zlar {points} / {cap} · yangi {new} · takrorlash {review} | Слова {points} из {cap} · новые {new} · повторения {review} |
+| `score.today.games` | O'yinlar {points} / {max} · o'yin {used} / {limit} | Игры {points} из {max} · игр {used} из {limit} |
+| `score.totals.week` | Hafta | Неделя |
+| `score.totals.month` | Oy | Месяц |
+| `score.totals.all_time` | Butun vaqt | Всё время |
+| `score.totals.help` | Bu raqamlar qanday hisoblanadi | Как считаются эти числа |
+| `score.totals.month_v1` | Dekabr oyi 1-yanvargacha eski qoidalar bo'yicha hisoblanadi | Месяц декабря считается по прежним правилам до 1 января |
+| `score.totals.all_time_since` | Hisob {date} dan | Учёт с {date} |
+| `score.explain.week` | Hafta: dushanbadan boshlab barcha 7 kun ballari. O'rin — o'z ligangizdagi 30 kishigacha guruh ichida; dushanba kuni eng yaxshilar yuqoriga ko'tariladi. | Неделя: баллы с понедельника, все 7 дней. Место — среди вашей группы до 30 человек своей лиги; в понедельник лучшие поднимаются выше. |
+| `score.explain.month` | Oy: oyning 1-kunidan boshlab ballar. O'rin — barcha {category} o'quvchilar orasida; eng yaxshi uchtasi sovrin oladi. | Месяц: баллы с 1-го числа. Место — среди всех учеников {category}; лучшие трое получают приз. |
+| `score.explain.all_time` | Barcha vaqt: {date} dan — yangi qoidalar boshlangan kundan. Bu sanagacha olingan ballar bu yerga kirmaydi. | За всё время: баллы с {date} — с запуска новых правил. Баллы до этой даты сюда не входят. |
+| `score.explain.why` | Nima uchun raqamlar farq qiladi? Hafta dushanbadan, oy 1-kundan boshlanadi; o'rin esa raqiblarga bog'liq: haftada — guruhingiz, oyda — barcha o'quvchilar. | Почему числа разные? Неделя начинается в понедельник, месяц — 1-го числа, а место зависит от соперников: в неделе это ваша группа, в месяце — все ученики. |
+| `score.practice.credited` | +{points} reyting bali | +{points} баллов рейтинга |
+| `score.practice.left` | bugun hisobga olinadigan o'yinlardan {left} ta qoldi | оплачиваемых игр сегодня осталось {left} |
+| `score.practice.limit` | Bugungi hisobga olinadigan o'yinlar limiti tugadi — o'yin ballsiz | Лимит оплачиваемых игр на сегодня исчерпан — игра без баллов |
+| `score.practice.nothing` | Birinchi urinishda to'g'ri javob yo'q — ball yo'q | Верных с первой попытки нет — баллов нет |
+| `score.practice.unpaid` | Xatolarni takrorlash ball bermaydi | Повтор ошибок баллов не даёт |
+| `score.practice.not_counted` | Reyting ballari — eski qoidalar bo'yicha | Баллы рейтинга — по прежним правилам |
+| `practice.hub.paid_games` | Bugun hisobga olinadigan o'yinlar: {used} / {limit} | Зачётных игр сегодня: {used} из {limit} |
+| `finished.score.lesson_hint` | Yangi so'zlar uchun ballar — Mashqda: har biri uchun +2 | Баллы за новые слова — в Тренировке: +2 за каждое |
+| `league.rules_v2.best_days_all` | Hafta hisobiga haftaning barcha kunlari kiradi. Ballar teng bo'lsa, uzoq takrorlashlari ko'proq, so'ng ball olgan kunlari ko'proq bo'lgan yuqorida turadi. | В зачёт недели идут все дни недели. При равных баллах выше тот, у кого больше долгих повторений, затем — дней с баллами. |
 | `score.category.free` | Free | Free (таблица) |
 | `score.category.pro` | Pro | Pro (таблица) |
 | `score.chip_label` | Berildi: {points} | Начислено: {points} (подпись чипа «+3» для экранного диктора) |

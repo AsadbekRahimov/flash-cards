@@ -411,6 +411,8 @@ final class BattleReader
 
 ### 2.5 `practice_sessions` — сольная сессия
 
+> С 01.12.2026 (docs/44 §3.2): + `rating_earned`, `rating_week`, `rating_month` — что игра принесла рейтингу (`summary.rating` в итоге сессии); считаются на финале, `NULL` — не рассчитано (`expired`, баллы выключены).
+
 | Колонка | Тип | Описание |
 |---|---|---|
 | id | bigint PK | |

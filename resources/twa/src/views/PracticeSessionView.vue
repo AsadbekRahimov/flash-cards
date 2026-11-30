@@ -22,7 +22,9 @@ import { useBackButton } from '@/composables/useBackButton'
 import { usePracticeAudio } from '@/composables/usePracticeAudio'
 import { useReviewFromPaywall } from '@/composables/useReviewFromPaywall'
 import { useTelegram } from '@/composables/useTelegram'
+import { BACKGROUND } from '@/api/background'
 import { useAuthStore } from '@/stores/auth'
+import { useTodayStore } from '@/stores/today'
 import { usePracticeStore } from '@/stores/practice'
 import { useI18n } from '@/i18n'
 import type { PracticeAnswerPayload } from '@/api/types'
@@ -53,6 +55,10 @@ const props = defineProps<{ id: number }>()
 const router = useRouter()
 const auth = useAuthStore()
 const practice = usePracticeStore()
+const today = useTodayStore()
+/** The paid games left today: read from `/today` AFTER the finish (the game that has just ended is counted there); null until it is. */
+const paidLeftToday = ref<number | null>(null)
+const paidLeft = computed(() => paidLeftToday.value)
 const audio = usePracticeAudio()
 const { close, haptic, notificationHaptic } = useTelegram()
 const { t } = useI18n()
@@ -182,6 +188,18 @@ const liveText = computed((): string => {
   const words = verdictLabel(done.element.kind, done.verdict)
   return done.earlier ? `${words}. ${t('practice.reveal.earlier')}` : words
 })
+
+// The finish of a game that has a rating line: ask `/today` once (in the background) how many paid games are left (docs/44 §4).
+watch(
+  () => (status.value === 'finished' && session.value?.summary?.rating?.reason === 'credited' ? session.value.id : null),
+  async (id) => {
+    if (id === null) return
+    await today.load(BACKGROUND)
+    const sessions = today.data?.score_today?.practice?.sessions
+    paidLeftToday.value = sessions && sessions[1] !== null ? Math.max(0, sessions[1] - sessions[0]) : null
+  },
+  { immediate: true },
+)
 
 watch(outcome, (done) => {
   // A match of pairs is the board's own business (its tap, its colour); the other kinds and the end of a round are ours.
@@ -377,6 +395,7 @@ const { reviewFromPaywall } = useReviewFromPaywall(() => practice.dismissPaywall
         :mode="session.mode"
         :busy="opening !== null"
         :retry-unavailable="retryUnavailable"
+        :paid-left="paidLeft"
         @retry="onRetry"
         @again="onAgain"
         @course="toCourse"

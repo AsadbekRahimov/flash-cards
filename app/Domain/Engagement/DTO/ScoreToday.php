@@ -20,10 +20,16 @@ final readonly class ScoreToday
         public ScoreDayCount $week,
         public ScoreDayCount $month,
         public CarbonImmutable $dayEndsAt,
+        /** @var array{week: int|null, month: int|null, all_time: int|null, counted_since: string|null}|null */
+        public ?array $totals = null,
     ) {}
 
     /**
-     * @return array{points: int, cap: int|null, category: string, new: array{0: int, 1: int|null}, review: array{0: int, 1: int|null}, remaining: int|null, day_ends_at: string, month: array{points: int, cap: int|null, category: string, new: array{0: int, 1: int|null}, review: array{0: int, 1: int|null}, remaining: int|null}|null}
+     * `points` / `cap` are the day as a whole (what counts for the rating) and its most - the words under their own cap and the practice
+     * on top (docs/44 §4); `words`, `practice` and `new` / `review` say what it is made of; `totals` - the week, the month and all the time,
+     * only on the screen "Today" (null elsewhere: the key is absent).
+     *
+     * @return array<string, mixed>
      */
     public function toArray(): array
     {
@@ -36,12 +42,24 @@ final readonly class ScoreToday
             ...self::count($week),
             'day_ends_at' => $this->dayEndsAt->utc()->toIso8601String(),
             'month' => $differs ? self::count($month) : null,
+            ...($this->totals === null ? [] : ['totals' => $this->totals]),
         ];
     }
 
-    /** @return array{points: int, cap: int|null, category: string, new: array{0: int, 1: int|null}, review: array{0: int, 1: int|null}, remaining: int|null} */
+    /** @return array<string, mixed> */
     private static function count(ScoreDayCount $count): array
     {
-        return [...$count->toArray(), 'remaining' => $count->cap === null ? null : max(0, $count->cap - $count->points)];
+        $max = $count->dayMax();
+
+        return [
+            'points' => $count->points,
+            'cap' => $max,
+            'category' => $count->category->value,
+            'words' => ['points' => $count->wordPoints(), 'cap' => $count->cap],
+            'new' => [$count->newUsed, $count->newLimit],
+            'review' => [$count->reviewUsed, $count->reviewLimit],
+            'practice' => ['points' => $count->practicePoints, 'max' => $count->cap === null ? null : $count->practiceMax(), 'sessions' => [$count->practiceSessions, $count->practiceSessionsLimit]],
+            'remaining' => $max === null ? null : max(0, $max - $count->points),
+        ];
     }
 }

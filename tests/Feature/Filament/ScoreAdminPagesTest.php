@@ -254,6 +254,20 @@ it('shows the credits of the day with the lexeme, kind, source, points and who v
         ->assertTableActionVisible('void', $credits[1]);
 });
 
+it('shows a practice credit of the day (no word) in the journal, and the games of the day in the tab', function (): void {
+    $learner = Learner::factory()->create();
+    sapDay($learner, 1);
+    $day = sapScoreDay($learner);
+    $day->forceFill(['week_practice' => 20, 'month_practice' => 20, 'week_practice_sessions' => 1, 'month_practice_sessions' => 1, 'week_points' => $day->week_points + 20, 'month_points' => $day->month_points + 20])->save();
+    $credit = ScoreCredit::query()->create([
+        'learner_id' => $learner->id, 'rating_day' => '2027-02-03', 'lexeme_id' => null, 'word_id' => null, 'source' => ScoreSource::Practice, 'source_id' => 55,
+        'kind' => ScoreKind::Practice, 'week_points' => 20, 'month_points' => 20, 'raw_points' => 20,
+    ]);
+
+    sapJournal($learner)->assertOk()->assertCanSeeTableRecords([$credit])->assertSee(['Игра со словами', 'игра, верных с первой попытки: 20', '#55']);
+    sapTab($learner)->assertOk()->assertSee('20 / 20 (1)');
+});
+
 it('voids one credit (the day is recounted, audited), a repeat subtracts nothing twice, and the restore gives the points back', function (): void {
     $learner = Learner::factory()->create();
     sapDay($learner, 22); // 20 repetitions count (60), the last two are journaled with 0

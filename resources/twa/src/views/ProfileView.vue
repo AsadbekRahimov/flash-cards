@@ -28,6 +28,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useBillingStore } from '@/stores/billing'
 import { useCupsStore } from '@/stores/cups'
 import { useGameShopStore } from '@/stores/gameShop'
+import ScoreTotals from '@/components/today/ScoreTotals.vue'
 import { useLeagueStore } from '@/stores/league'
 import { useSettingsStore } from '@/stores/settings'
 import { useTodayStore } from '@/stores/today'
@@ -120,6 +121,8 @@ const stats = computed((): ProfileStat[] => {
   if (typeof rank === 'number' && rank > 0) list.push({ key: 'league', value: String(rank), label: t('profile.stats.league') })
   return list
 })
+
+const scoreTotals = computed(() => today.data?.score_today?.totals ?? null)
 
 interface ProfileBadge {
   item: AchievementItem
@@ -282,6 +285,11 @@ onMounted(() => {
             <span class="text-[13px] leading-[18px] text-muted">{{ stat.label }}</span>
           </div>
         </template>
+      </section>
+
+      <!-- The three numbers of the rating (docs/44 §4): from the `/today` this session has already read (no request of its own). -->
+      <section v-if="scoreTotals" class="card px-4 py-4" :aria-label="t('score.today.title')" data-testid="profile-score-totals">
+        <ScoreTotals :totals="scoreTotals" :category="today.data?.score_today?.category ?? 'free'" />
       </section>
 
       <!-- Three achievements of the kit: the newest received first, then the nearest ahead; "N of M" leads to all of them. -->

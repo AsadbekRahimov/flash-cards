@@ -1466,6 +1466,8 @@ CHECK не создаются — инвариант дублируют серв
 **Индексы:** unique `(language, key)`. **Правила:** пишет только `LexemeCatalog` — `insertOrIgnore` + select (гонка двух импортов одного слова безопасна); строки не меняются и не удаляются. Связывание старых слов — `php artisan lexemes:backfill` (пачками по `words.id`, идемпотентно; `--decks` — только отвязка слов колод). **Слова колод учеников (`owner_type = learner`) с каталогом не связываются никогда** (`words.lexeme_id = NULL`, решение владельца 27.11.2026, docs/32 §12.12; миграция `2026_12_01_100001` отвязала прежние связи).
 
 ### 2.67 `learner_lexemes` — ученик × лексема *(S2, docs/32 §2.2)*
+
+> С 01.12.2026 (миграция `2026_12_01_200001`, docs/44 §3.1): `confirmed_source` varchar(16) + CHECK — добавлено значение `lesson_review`.
 | Колонка | Тип | Описание |
 |---------|-----|----------|
 | learner_id | bigint FK → learners, CASCADE | PK `(learner_id, lexeme_id)` |
@@ -1493,6 +1495,8 @@ CHECK не создаются — инвариант дублируют серв
 **Правила:** пишет только `ScorePeriodService::fix/fixDay` — `INSERT … ON CONFLICT DO NOTHING` + чтение: побеждает первый, строка не меняется до конца периода (смена тарифа действует со следующего периода). Неделя и месяц фиксируются независимо. Область месяца не меняется сменой области (новая действует со следующего месяца, очки остаются там, где набраны); **исключение** — пустая область открытого месяца v2 заполняется один раз первой выбранной областью (`MonthlyRatingService::regionChanged` после commit смены, затем пересчёт строки месяца). Сброс области («не указывать») зафиксированную область месяца не трогает.
 
 ### 2.69 `learner_score_days` — итоги рейтингового дня *(S2, docs/32 §2.4)*
+
+> С 01.12.2026 (docs/44 §3.1): + `practice_count`, `practice_raw`, `week_practice_sessions`, `week_practice`, `month_practice_sessions`, `month_practice`; CHECK `learner_score_days_practice_check` (`0 ≤ *_practice ≤ *_points`).
 | Колонка | Тип | Описание |
 |---------|-----|----------|
 | id | bigint PK | |
@@ -1511,6 +1515,8 @@ CHECK не создаются — инвариант дублируют серв
 **Индексы:** unique `(learner_id, rating_day)`; `(rating_day)`. PostgreSQL: `fillfactor = 70` (как `learner_daily_stats`). Хранится всегда.
 
 ### 2.70 `score_credits` — журнал начислений *(S2, docs/32 §2.5)*
+
+> С 01.12.2026 (docs/44 §3.1): `lexeme_id` / `word_id` NULL-able (начисление за сессию практики не привязано к слову), `source` ∈ `training | group_lesson | game | lesson_review | practice` (varchar 16), `kind` ∈ `new | review | long | practice` (varchar 8), + `raw_points` smallint null; CHECK `score_credits_practice_shape_check`; partial unique `score_credits_practice_session_unique (source_id) WHERE source = 'practice'`.
 | Колонка | Тип | Описание |
 |---------|-----|----------|
 | id | bigint PK | |
@@ -1904,6 +1910,7 @@ unique `open_challenger_id WHERE NOT NULL` («один открытый вызо
 89. `2026_11_25_300101_tune_score_credits_indexes` — только PostgreSQL: B-tree `score_credits (rating_day)` → BRIN, снят FK `score_credits.lexeme_id`, partial-индекс `voided_by_user_id`; `down()` возвращает форму 300004 *(§2.70, S4)*
 90. `2026_11_26_100001_reindex_league_groups_seat_lookup` — `league_groups`: `(league_week_id, category, tier)` вместо `(league_week_id, tier, members_count)` и `(league_week_id, category, tier, members_count)`; `down()` возвращает оба *(§2.35, S8)*
 91. `2026_11_26_100002_add_long_credits_index_to_score_credits` — partial `score_credits_long_idx` (CONCURRENTLY на PostgreSQL) *(§2.70, S9)*
+92b. `2026_12_01_200001_add_practice_scoring_columns` — колонки практики в `learner_score_days`, `score_credits` (`raw_points`, NULL-able слово/лексема, источники и виды), `learner_lexemes.confirmed_source`, `practice_sessions.rating_earned / rating_week / rating_month`, partial unique практики; `down()` сворачивает журнал *(docs/44 §3.1)*
 92. `2026_11_26_100003_replace_score_credits_rating_day_brin` — только PostgreSQL: BRIN `score_credits (rating_day)` → B-tree (CONCURRENTLY); `down()` возвращает BRIN *(§2.70, S16)*
 92a. `2026_11_27_200001_add_region_code_to_score_tables` — `region_code` в `learner_score_periods`, `league_month_scores`, `learner_score_totals` (nullable, без перезаписи таблиц) *(§2.63, §2.68, §2.71; docs/35 R6)*
 92b. `2026_11_27_200002_add_region_standings_index_to_league_month_scores` — partial `league_month_scores_region_standings_idx` (CONCURRENTLY на PostgreSQL) *(§2.63)*

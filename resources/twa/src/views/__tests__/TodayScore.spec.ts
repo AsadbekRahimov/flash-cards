@@ -197,4 +197,44 @@ describe('TodayView — "Today N of 100" (docs/32 §8.2)', () => {
     expect(w.get('[data-testid=score-today-aside]').text()).toBe('Bugungi maksimum')
     expect(w.get('[data-testid=score-today-capped]').text()).toContain("so'zlar baribir o'rganiladi")
   })
+
+  it('docs/44 §4: the whole day out of its maximum, the words and the games apart, and the three numbers of the rating', async () => {
+    const w = await render(today({
+      score_today: score({
+        points: 68,
+        cap: 160,
+        remaining: 92,
+        words: { points: 48, cap: 100 },
+        new: [10, 20],
+        review: [6, 20],
+        practice: { points: 20, max: 60, sessions: [1, 3] },
+        totals: { week: 153, month: 215, all_time: 1420, counted_since: '2027-01-01' },
+      }),
+    }))
+
+    expect(w.get('[data-testid=score-today-count]').text()).toBe('68 / 160 баллов')
+    expect(w.get('[data-testid=score-today-words]').text()).toBe('Слова 48 из 100 · новые 10/20 · повторения 6/20')
+    expect(w.get('[data-testid=score-today-games]').text()).toBe('Игры 20 из 60 · игр 1 из 3')
+    expect(w.get('[data-testid=score-total-week]').text()).toContain('153')
+    expect(w.get('[data-testid=score-total-month]').text()).toContain('215')
+    expect(w.get('[data-testid=score-total-all-time]').text().replace(/\s/g, '')).toContain('1420')
+    expect(w.find('[data-testid=score-totals-note]').exists()).toBe(false)
+
+    // The "?" opens the explanation: the week of all 7 days, the month, all time since the start of the rules, why the numbers differ.
+    expect(w.find('[data-testid=score-totals-explain]').exists()).toBe(false)
+    await w.get('[data-testid=score-totals-help]').trigger('click')
+    const explain = w.get('[data-testid=score-totals-explain]').text()
+    expect(explain).toContain('все 7 дней')
+    expect(explain).toContain('всех учеников Free')
+    expect(explain).toContain('Баллы до этой даты сюда не входят')
+    expect(explain).toContain('Почему числа разные?')
+  })
+
+  it('docs/44 §4: before the month and all time begin, says so instead of a number', async () => {
+    const w = await render(today({ score_today: score({ totals: { week: 12, month: null, all_time: null, counted_since: '2027-01-01' } }) }))
+
+    expect(w.get('[data-testid=score-total-week]').text()).toContain('12')
+    expect(w.get('[data-testid=score-total-month]').text()).toContain('—')
+    expect(w.get('[data-testid=score-totals-note]').text()).toContain('прежним правилам')
+  })
 })

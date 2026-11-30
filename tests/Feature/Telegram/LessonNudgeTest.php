@@ -126,7 +126,8 @@ it('queues one delayed job at the finish of a lesson with new words, and sends t
         ->and($message['text'])->toContain('Урок «Напитки» пройден: 5 новых слов')
         ->and($message['text'])->toContain('Закрепите их в игре «Пары на время»')
         ->and(mb_strtolower($message['text']))->not->toContain('очк')
-        ->and(mb_strtolower($message['text']))->not->toContain('балл')
+        // docs/44 T9: one honest phrase about the rating points of the game (up to 20 for a game), nothing about the points of the lesson.
+        ->and($message['text'])->toContain('до 20 баллов рейтинга за игру')
         ->and($message['markup'])->toBe(['inline_keyboard' => [[[
             'text' => '🎮 Закрепить в игре',
             'web_app' => ['url' => "https://twa.test/twa/practice/{$course->slug}?lesson={$lessonId}&play=pairs_timed&from=lesson_nudge"],

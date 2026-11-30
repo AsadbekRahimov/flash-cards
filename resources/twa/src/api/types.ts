@@ -824,12 +824,27 @@ export interface ScoreTodayCount {
   review: [number, number | null]
   /** What is left of the cap today; null without a cap. */
   remaining: number | null
+  /** docs/44 §4: the word part of the day under its own cap (`cap` is then the whole day's maximum: words + games); absent on an older server. */
+  words?: { points: number; cap: number | null }
+  /** The games of the day: their points, the most they can add, the paid sessions `[used, limit]`; absent on an older server. */
+  practice?: { points: number; max: number | null; sessions: [number, number | null] }
+}
+
+/** The three numbers under "Today" (docs/44 §4); `null`: that count is on the old rules (the month before 1 January, all time before it starts). */
+export interface ScoreTotals {
+  week: number | null
+  month: number | null
+  all_time: number | null
+  /** `Y-m-d`: the day the rules v2 start counting; null when none is configured. */
+  counted_since: string | null
 }
 
 export interface ScoreToday extends ScoreTodayCount {
   /** Midnight of the rating day (Tashkent), ISO 8601 UTC: "the rating day ends at 22:00". */
   day_ends_at: string
   month: ScoreTodayCount | null
+  /** Only on `GET /today` (not in `score_session.today`); absent on an older server. */
+  totals?: ScoreTotals
 }
 
 /** What a training session brought in word points (docs/32 §8.2). */
@@ -1962,6 +1977,20 @@ export interface PracticeSummary {
   score?: number
   best_score?: number | null
   is_record?: boolean
+  /** The rating points of the game (docs/44 §3.2, `summary.rating`): null / absent - nothing to show (not counted yet, the points are off). */
+  rating?: PracticeRating | null
+}
+
+/** `credited` (+N), `limit` (the paid games of the day are used), `nothing` (no first-try answers), `unpaid` (a retry / a left session), `not_counted` (the old rules). */
+export type PracticeRatingReason = 'credited' | 'limit' | 'nothing' | 'unpaid' | 'not_counted'
+
+export interface PracticeRating {
+  /** First-try answers (the pairs and elements that were right at once). */
+  earned: number
+  /** What the weekly / monthly count got; null - that count is on the old rules. */
+  week: number | null
+  month: number | null
+  reason: PracticeRatingReason
 }
 
 /** `timed` of a session: the clock of a timed game, kept by the server (docs/16 §5.5a); null for the other modes. */

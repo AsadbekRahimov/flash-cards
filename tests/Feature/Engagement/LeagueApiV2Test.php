@@ -343,8 +343,10 @@ it('shows "Today N of 100" in /today in live from the day row, the fixed categor
     lavDay($me, '2027-02-03', 40, 'free', ['week_new' => 5, 'week_review' => 6, 'month_new' => 5, 'month_review' => 6]);
 
     lavGet($this, $me, '/api/twa/today')->assertOk()->assertJsonPath('score_today', [
-        'points' => 40, 'cap' => 100, 'category' => 'free', 'new' => [5, 20], 'review' => [6, 20], 'remaining' => 60,
+        'points' => 40, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 40, 'cap' => 100], 'new' => [5, 20], 'review' => [6, 20],
+        'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]], 'remaining' => 120,
         'day_ends_at' => '2027-02-03T19:00:00+00:00', 'month' => null,
+        'totals' => ['week' => 40, 'month' => 40, 'all_time' => 40, 'counted_since' => '2027-02-01'],
     ]);
 
     // A learner whose week and month were fixed as Pro by an earlier credit, no credit today: 0 of 150 - not the cap of the plan now.
@@ -353,10 +355,10 @@ it('shows "Today N of 100" in /today in live from the day row, the fixed categor
         LearnerScorePeriod::query()->create(['learner_id' => $pro->id, 'period' => $period, 'starts_on' => $startsOn, 'category' => 'pro', 'rules_version' => 2, 'fixed_at' => now()]);
     }
     lavGet($this, $pro, '/api/twa/today')->assertOk()
-        ->assertJsonPath('score_today.points', 0)->assertJsonPath('score_today.cap', 150)->assertJsonPath('score_today.category', 'pro');
+        ->assertJsonPath('score_today.points', 0)->assertJsonPath('score_today.cap', 210)->assertJsonPath('score_today.words.cap', 150)->assertJsonPath('score_today.category', 'pro');
 
     // A Free learner of nothing yet: the plan's table.
-    lavGet($this, lavLearner(), '/api/twa/today')->assertOk()->assertJsonPath('score_today.cap', 100);
+    lavGet($this, lavLearner(), '/api/twa/today')->assertOk()->assertJsonPath('score_today.cap', 160)->assertJsonPath('score_today.words.cap', 100);
 
     foreach (['off', 'shadow'] as $mode) {
         config()->set('leagues.scoring.mode', $mode);
@@ -366,6 +368,35 @@ it('shows "Today N of 100" in /today in live from the day row, the fixed categor
     config()->set('leagues.scoring.mode', 'live');
     $this->travelTo(lavNow('2027-01-27 12:00'));
     lavGet($this, lavLearner(), '/api/twa/today')->assertOk()->assertJsonMissingPath('score_today');
+});
+
+it('adds the practice to "Today": the day as a whole over its maximum, the words and the games apart, the three numbers', function (): void {
+    $me = lavLearner();
+    lavDay($me, '2027-02-01', 70);
+    lavDay($me, '2027-02-03', 68, 'free', ['week_new' => 10, 'week_review' => 6, 'week_practice' => 20, 'week_practice_sessions' => 1, 'month_practice' => 20, 'month_practice_sessions' => 1]);
+
+    lavGet($this, $me, '/api/twa/today')->assertOk()->assertJsonPath('score_today', [
+        'points' => 68, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 48, 'cap' => 100], 'new' => [10, 20], 'review' => [6, 20],
+        'practice' => ['points' => 20, 'max' => 60, 'sessions' => [1, 3]], 'remaining' => 92,
+        'day_ends_at' => '2027-02-03T19:00:00+00:00', 'month' => null,
+        'totals' => ['week' => 138, 'month' => 138, 'all_time' => 138, 'counted_since' => '2027-02-01'],
+    ]);
+});
+
+it('tells in /finish of the review of a lesson what it earned: the new words, the points of the week', function (): void {
+    $me = lavLearner();
+    $headers = ['Authorization' => 'Bearer '.app(JwtService::class)->issue($me->id)['token']];
+    $session = TrainingSession::factory()->personal($me, 'daily_review')->create(['mode' => TrainingSession::MODE_LESSON_REVIEW, 'started_at' => now()->subMinutes(5), 'meta' => ['lesson_words' => [1, 2], 'tries' => [1, 1], 'won' => [2, 2], 'answers' => 2, 'correct' => 2, 'serve' => null]]);
+    lavDay($me, '2027-02-03', 4, 'free', ['week_new' => 2, 'month_new' => 2]);
+    foreach ([0, 1] as $_) {
+        ScoreCredit::factory()->create(['learner_id' => $me->id, 'rating_day' => '2027-02-03', 'source' => ScoreSource::LessonReview, 'source_id' => $session->id, 'kind' => ScoreKind::New, 'week_points' => 2, 'month_points' => 2]);
+    }
+
+    $response = $this->withHeaders($headers)->postJson("/api/twa/training/sessions/{$session->id}/finish")->assertOk();
+
+    expect($response->json('score_session.earned'))->toBe(4)
+        ->and($response->json('score_session.week_added'))->toBe(4)
+        ->and($response->json('league_points'))->toBe(4);
 });
 
 it('adds no statement to /today for "Today N of 100": the reads ride in the statement of scalars', function (): void {
@@ -406,7 +437,10 @@ it('tells in /finish what the session earned, what each count got, the growth of
 
     expect($response->json('score_session'))->toBe([
         'earned' => 12, 'week_added' => 9, 'month_added' => 9, 'week_rating_delta' => 9, 'capped_off' => 3,
-        'today' => ['points' => 98, 'cap' => 100, 'category' => 'free', 'new' => [2, 20], 'review' => [2, 20], 'remaining' => 2, 'day_ends_at' => '2027-02-03T19:00:00+00:00', 'month' => null],
+        'today' => [
+            'points' => 98, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 98, 'cap' => 100], 'new' => [2, 20], 'review' => [2, 20],
+            'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]], 'remaining' => 62, 'day_ends_at' => '2027-02-03T19:00:00+00:00', 'month' => null,
+        ],
     ])
         ->and($response->json('league_points'))->toBe(9);
 

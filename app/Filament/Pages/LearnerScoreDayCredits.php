@@ -172,7 +172,7 @@ class LearnerScoreDayCredits extends Page implements HasTable
     {
         return AdminTable::bounded($table)
             ->query(fn (): Builder => ScoreCredit::query()
-                ->select(['id', 'learner_id', 'rating_day', 'lexeme_id', 'word_id', 'source', 'source_id', 'kind', 'week_points', 'month_points', 'voided_at', 'voided_by_user_id', 'void_reason', 'created_at'])
+                ->select(['id', 'learner_id', 'rating_day', 'lexeme_id', 'word_id', 'source', 'source_id', 'kind', 'raw_points', 'week_points', 'month_points', 'voided_at', 'voided_by_user_id', 'void_reason', 'created_at'])
                 ->with(['lexeme:id,key', 'voidedBy:id,name'])
                 ->where('learner_id', $this->learnerId)
                 ->where('rating_day', StoredDate::of($this->day)))
@@ -183,7 +183,11 @@ class LearnerScoreDayCredits extends Page implements HasTable
                 Tables\Columns\TextColumn::make('lexeme.key')
                     ->label(__('admin.learners.score_days.credits.lexeme'))
                     ->placeholder('—')
-                    ->description(fn (ScoreCredit $record): string => __('admin.learners.score_days.credits.word', ['id' => $record->word_id])),
+                    // A credit of a game has no word: the cell says how many answers it was paid for (a null state would show the placeholder alone).
+                    ->state(fn (ScoreCredit $record): ?string => $record->word_id === null
+                        ? (string) __('admin.learners.score_days.credits.practice_session', ['raw' => (int) $record->raw_points])
+                        : $record->lexeme?->key)
+                    ->description(fn (ScoreCredit $record): ?string => $record->word_id === null ? null : (string) __('admin.learners.score_days.credits.word', ['id' => $record->word_id])),
                 Tables\Columns\TextColumn::make('kind')
                     ->label(__('admin.learners.score_days.credits.kind'))
                     ->badge()

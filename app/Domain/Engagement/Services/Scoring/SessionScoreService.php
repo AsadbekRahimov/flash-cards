@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *   2. the rating days of the current week - `learner_score_days` by the unique `(learner_id, rating_day)`, at most seven rows: the week
  *      sum of the best days with and without the session (§3.5), and today's state.
  *
- * `null` outside `live`, for the review of a lesson (it gives no points, docs/06 §15), for a session without answers and when no count
+ * `null` outside `live`, for a session without answers and when no count
  * of the session's days is on v2 (the old clients and the v1 periods keep the shape of before).
  */
 #[Scoped]
@@ -38,7 +38,7 @@ final class SessionScoreService
 
     public function forSession(TrainingSession $session, int $reviewed, CarbonImmutable $now): ?SessionScore
     {
-        if (! $this->today->shows() || $reviewed === 0 || $session->mode === TrainingSession::MODE_LESSON_REVIEW) {
+        if (! $this->today->shows() || $reviewed === 0) {
             return null;
         }
 
@@ -50,7 +50,7 @@ final class SessionScoreService
             ->where('learner_id', $session->learner_id)
             ->where('rating_day', '>=', StoredDate::of(min($firstDay, $todayDay)->toDateString()))
             ->where('rating_day', '<=', StoredDate::of($todayDay->toDateString()))
-            ->whereIn('source', [ScoreSource::Training->value, ScoreSource::GroupLesson->value])
+            ->whereIn('source', [ScoreSource::Training->value, ScoreSource::GroupLesson->value, ScoreSource::LessonReview->value])
             ->where('source_id', $session->id)
             ->whereNull('voided_at')
             ->groupBy('rating_day', 'kind')
@@ -60,7 +60,7 @@ final class SessionScoreService
             ->where('learner_id', $session->learner_id)
             ->where('rating_day', '>=', StoredDate::of($monday->toDateString()))
             ->where('rating_day', '<=', StoredDate::of($monday->addDays(6)->toDateString()))
-            ->get(['rating_day', 'week_version', 'week_category', 'week_points', 'week_new', 'week_review', 'month_version', 'month_category', 'month_points', 'month_new', 'month_review']);
+            ->get(['rating_day', 'week_version', 'week_category', 'week_points', 'week_new', 'week_review', 'week_practice', 'week_practice_sessions', 'month_version', 'month_category', 'month_points', 'month_new', 'month_review', 'month_practice', 'month_practice_sessions']);
 
         $todayRow = null;
         $weekPoints = [];
@@ -109,8 +109,8 @@ final class SessionScoreService
             weekRatingDelta: $weekCounts ? self::best($weekPoints, $bestDays) - self::best($without, $bestDays) : 0,
             weekCounts: $weekCounts,
             today: $todayRow === null ? null : new ScoreToday(
-                $this->today->count($weekVersion, ScoreCategory::from((string) $todayRow->week_category), (int) $todayRow->week_points, (int) $todayRow->week_new, (int) $todayRow->week_review),
-                $this->today->count($monthVersion, ScoreCategory::from((string) $todayRow->month_category), (int) $todayRow->month_points, (int) $todayRow->month_new, (int) $todayRow->month_review),
+                $this->today->count($weekVersion, ScoreCategory::from((string) $todayRow->week_category), (int) $todayRow->week_points, (int) $todayRow->week_new, (int) $todayRow->week_review, (int) $todayRow->week_practice, (int) $todayRow->week_practice_sessions),
+                $this->today->count($monthVersion, ScoreCategory::from((string) $todayRow->month_category), (int) $todayRow->month_points, (int) $todayRow->month_new, (int) $todayRow->month_review, (int) $todayRow->month_practice, (int) $todayRow->month_practice_sessions),
                 $todayDay->addDay(),
             ),
         );

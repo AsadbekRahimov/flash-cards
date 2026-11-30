@@ -738,8 +738,8 @@ describe('LeagueView', () => {
       expect(rows[2]?.text()).toContain('Aziz · вы')
     })
 
-    it('the rules of v2: what gives points (lessons and reviews; the Caravan only while the game is open) and the 5 best days', async () => {
-      const { wrapper } = await render(v2())
+    it('the rules of v2: what gives points (lessons and reviews; the Caravan only while the game is open) and the best days', async () => {
+      const { wrapper } = await render({ ...v2(), best_days: 5 })
 
       expect(text(wrapper, 'rules-groups')).toBe('Группы до 30 человек. Топ-5 переходят выше, последние 5 — ниже.')
       expect(text(wrapper, 'rules-points')).toContain('Баллы дают уроки и повторения')
@@ -752,20 +752,24 @@ describe('LeagueView', () => {
       expect(text(wrapper, 'rules-points')).toContain('Баллы дают уроки, повторения и «Караван»')
     })
 
-    it('the number of best days is the server\'s (`best_days`); an older server, or a broken value, gives the 5 of the build', async () => {
+    it('the number of best days is the server\'s (`best_days`); an older server, or a broken value, gives the 7 of the build', async () => {
+      // All 7 days of the week count (docs/44): no "N best days", no frames.
       const seven = await render({ ...v2(), best_days: 7 })
-      expect(text(seven.wrapper, 'rules-best-days')).toContain('В зачёт недели идут 7 лучших дней')
+      expect(text(seven.wrapper, 'rules-best-days')).toContain('В зачёт недели идут все дни недели')
+
+      const five = await render({ ...v2(), best_days: 5 })
+      expect(text(five.wrapper, 'rules-best-days')).toContain('В зачёт недели идут 5 лучших дней')
 
       const old = await render(v2())
-      expect(text(old.wrapper, 'rules-best-days')).toContain('В зачёт недели идут 5 лучших дней')
+      expect(text(old.wrapper, 'rules-best-days')).toContain('В зачёт недели идут все дни недели')
 
       const broken = await render({ ...v2(), best_days: 0 })
-      expect(text(broken.wrapper, 'rules-best-days')).toContain('В зачёт недели идут 5 лучших дней')
+      expect(text(broken.wrapper, 'rules-best-days')).toContain('В зачёт недели идут все дни недели')
     })
 
     it('in Uzbek', async () => {
       setLocale('uz')
-      const { wrapper } = await render(v2())
+      const { wrapper } = await render({ ...v2(), best_days: 5 })
 
       expect(text(wrapper, 'category')).toBe('Pro guruhi')
       expect(wrapper.findAll('[data-testid=row-facts]')[0]?.text()).toBe('5 kun · uzoq: 4')

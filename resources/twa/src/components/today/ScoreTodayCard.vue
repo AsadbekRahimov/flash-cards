@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import ScoreTotals from '@/components/today/ScoreTotals.vue'
 import ProgressLine from '@/components/ui/ProgressLine.vue'
 import { formatDate } from '@/composables/format'
 import { useI18n } from '@/i18n'
@@ -14,6 +15,10 @@ import type { ScoreToday, ScoreTodayCount } from '@/api/types'
  * time (`day_ends_at` in `timezone`, the zone of `/today`; the phone's without it). `month` (only when the monthly count differs from the
  * weekly one) is one more muted line. The day is over only when both counts are full: a week at its cap while the month still takes
  * points (its own table or sum - a Free week, a Pro month) says "the maximum to the weekly rating, N more to the month".
+ *
+ * docs/44 §4: `cap` is the whole day (the words under their own cap and the games on top: "68 of 160"); two quiet lines say what it
+ * is made of - "Words 48 of 100 · new 10/20 · reviews 6/20" and "Games 20 of 60 · games 1 of 3" - and under them, the three numbers
+ * of the rating (week, month, all time: `totals`, with the "?" explanation). An older server sends neither: the card is as it was.
  *
  * A day on the old rules has no cap (`cap: null`): then the points alone, no line.
  */
@@ -70,6 +75,20 @@ const weekCappedLine = computed(() => {
   return left === null ? t('score.today.week_capped_month_open') : t('score.today.week_capped', { points: tn('league.score', left) })
 })
 
+const limitOf = (pair: [number, number | null]): string => `${pair[0]}/${pair[1] ?? '—'}`
+
+const wordsLine = computed(() => {
+  const words = props.score.words
+  if (!words || words.cap === null) return ''
+  return t('score.today.words', { points: words.points, cap: words.cap, new: limitOf(props.score.new), review: limitOf(props.score.review) })
+})
+
+const gamesLine = computed(() => {
+  const games = props.score.practice
+  if (!games || games.max === null) return ''
+  return t('score.today.games', { points: games.points, max: games.max, used: games.sessions[0], limit: games.sessions[1] ?? '—' })
+})
+
 const monthLine = computed(() => {
   const month = props.score.month
   return month ? t('score.today.month', { points: tn('league.score', month.points) }) : ''
@@ -95,10 +114,15 @@ const monthLine = computed(() => {
       >{{ aside }}</span>
     </div>
     <ProgressLine v-if="cap !== null" :value="percent" :tone="capped ? 'success' : 'accent'" data-testid="score-today-bar" />
+    <div v-if="wordsLine || gamesLine" class="t-label-s flex flex-col gap-0.5 text-muted tabular-nums">
+      <p v-if="wordsLine" data-testid="score-today-words">{{ wordsLine }}</p>
+      <p v-if="gamesLine" data-testid="score-today-games">{{ gamesLine }}</p>
+    </div>
     <div v-if="capped || monthLine" class="t-label-s flex flex-col gap-0.5 text-muted">
       <p v-if="weekCappedLine" data-testid="score-today-week-capped">{{ weekCappedLine }}</p>
       <p v-else-if="dayOver" data-testid="score-today-capped">{{ t('score.today.capped') }}<template v-if="dayEnds">. {{ dayEnds }}</template></p>
       <p v-if="monthLine" data-testid="score-today-month">{{ monthLine }}</p>
     </div>
+    <ScoreTotals v-if="score.totals" :totals="score.totals" :category="score.category" class="border-t border-divider pt-3" />
   </section>
 </template>

@@ -32,6 +32,8 @@ const props = defineProps<{
   mode: PracticeMode
   busy?: boolean
   retryUnavailable?: boolean
+  /** Paid games left today (`/today.score_today.practice.sessions`, read after the finish); null - not known. */
+  paidLeft?: number | null
 }>()
 
 const emit = defineEmits<{ retry: []; again: []; course: []; close: []; hub: [] }>()
@@ -41,6 +43,22 @@ const { t } = useI18n()
 const isPairs = computed(() => props.mode === 'pairs')
 const timed = computed(() => props.mode === 'pairs_timed' || props.summary.score !== undefined)
 const record = computed(() => timed.value && props.summary.is_record === true)
+/** The rating line of the game (docs/44 §4): "+20 points of the rating · 2 paid games left today", "the limit is used up", …; empty - show nothing. */
+const ratingLine = computed((): string => {
+  const rating = props.summary.rating
+  if (!rating) return ''
+  switch (rating.reason) {
+    case 'credited': {
+      const points = rating.week !== null && rating.week > 0 ? rating.week : (rating.month ?? 0)
+      const left = props.paidLeft != null && props.paidLeft >= 0 ? ` · ${t('score.practice.left', { left: props.paidLeft })}` : ''
+      return `${t('score.practice.credited', { points })}${left}`
+    }
+    case 'limit': return t('score.practice.limit')
+    case 'nothing': return t('score.practice.nothing')
+    case 'unpaid': return t('score.practice.unpaid')
+    default: return t('score.practice.not_counted')
+  }
+})
 const canRetry = computed(() => props.summary.retry_available && !props.retryUnavailable)
 
 const reasonKey = (reason: PracticeFinishReason) => `practice.summary.reason.${reason}` as const
@@ -110,6 +128,7 @@ function chipOf(mistake: PracticeMistake): Chip {
         {{ bestLine.before }}<span class="font-mono">{{ bestLine.number }}</span>{{ bestLine.after }}
       </p>
       <p class="t-label-s text-muted" data-testid="summary-facts">{{ timedFacts }}</p>
+      <p v-if="ratingLine" class="t-label-s" :class="summary.rating?.reason === 'credited' ? 'text-success-ink' : 'text-muted'" data-testid="summary-rating">{{ ratingLine }}</p>
     </div>
 
     <StickyActions>
@@ -147,6 +166,7 @@ function chipOf(mistake: PracticeMistake): Chip {
         </div>
       </div>
       <p class="t-label-s mt-2 text-center text-muted" data-testid="summary-facts">{{ facts }}</p>
+      <p v-if="ratingLine" class="t-label-s mt-1 text-center" :class="summary.rating?.reason === 'credited' ? 'text-success-ink' : 'text-muted'" data-testid="summary-rating">{{ ratingLine }}</p>
 
       <ListGroup v-if="summary.mistakes.length > 0" :header="t('practice.summary.mistakes')" data-testid="mistakes">
         <!-- Pairs: several words of one round are several rows of the same element, so the index is part of the key. -->

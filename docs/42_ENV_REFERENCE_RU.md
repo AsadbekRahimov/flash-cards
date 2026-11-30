@@ -640,6 +640,7 @@ Sentry (или GlitchTip с тем же DSN): пустой DSN = выключе�
 | `LEAGUES_MONTHLY_SIGNAL_CAPPED_DAYS` | Сигнал: сколько дней упиралось в дневной потолок. | `5` | `5` | leagues.php |
 | `LEAGUES_SCORING_MODE` | Очки слов v2: `off`  |  `live`. Не `off` также подаёт `meaning` вместо `flash` на зрелой ступени ранней лестницы. Держать `off`, пока экраны v2 не выпущены. |  `shadow` (пишутся, не показываются)  | `off` до запуска v2 |
 | `LEAGUES_SCORING_GAME_ENABLED` | Начислять очки v2 и за игру. | `true` | `true` | leagues.php |
+| `LEAGUES_SCORING_PRACTICE_ENABLED` | Начислять баллы рейтинга за сессии практики (docs/44: 1 за верный с первой попытки элемент, ≤ 20 за сессию, 3 оплачиваемые сессии в день). Выключатель не влияет на баллы за слова. | `true` | `true` | leagues.php |
 | `LEAGUES_SCORING_CREDITS_RETENTION_DAYS` | Сколько дней хранить журнал начислений `score_credits` (ночная очистка; текущий и неподтверждённый месяц не трогается). | `180` | `180` | leagues.php |
 | `LEAGUES_SCORING_V2_STARTS_ON` | Первый день периодов, считающихся по правилам v2 (`ГГГГ-ММ-ДД`, понедельник и/или 1-е число); пусто = не запланировано. | пусто | пусто | leagues.php |
 | `LEAGUES_ALL_TIME_TOP_CACHE_SECONDS` | Сколько секунд кэшируется топ «за всё время» и число участников. | `120` | `120` | leagues.php |
