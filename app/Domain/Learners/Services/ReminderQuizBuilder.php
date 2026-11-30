@@ -18,6 +18,7 @@ use App\Domain\Learning\Services\LearnerStatsService;
 use App\Models\Learner;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -40,6 +41,7 @@ use Throwable;
  *
  * Never throws: whatever goes wrong while choosing is reported and answered with `null` — the reminder must go out.
  */
+#[Scoped]
 final class ReminderQuizBuilder
 {
     public function __construct(

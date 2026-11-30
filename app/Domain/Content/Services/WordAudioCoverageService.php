@@ -9,6 +9,7 @@ use App\Domain\Content\Services\Tts\ConfiguredSpeechSynthesizer;
 use App\Domain\Content\Services\Tts\GoogleSpeechSynthesizer;
 use App\Models\Course;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Collection;
  * {@see WordAudioService::isCurrent()} would say so. The anchor examples are counted in the same statement and checked in the same
  * walk ({@see WordAudioService::isExampleCurrent()}), as totals only (docs/26 §9.11): the gate of the publication is the words.
  */
+#[Scoped]
 final class WordAudioCoverageService
 {
     private const int CHUNK = 500;

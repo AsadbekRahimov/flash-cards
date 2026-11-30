@@ -10,6 +10,7 @@ use App\Domain\Billing\Enums\OfferPlacement;
 use App\Domain\Learners\Services\LearnerClock;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
  * client does not report then either, this is the server's word on it. Props: `placement` and the learner's interface `locale`
  * (a snapshot: the funnel is segmented by the language the offer was read in). No PII.
  */
+#[Scoped]
 final class OfferViewTracker
 {
     public const MARKER_PREFIX = 'billing:offer_viewed:v1:';

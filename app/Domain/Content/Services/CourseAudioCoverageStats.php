@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services;
 
 use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Content\DTO\AudioCoverageReport;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * changes its status, words are imported and switched off, and the statement is cheap (≈ 30 ms on 100 000 words, docs/20 §1.13), so
  * the timer alone keeps a voiced course on the list no longer than the other K1 widgets. Numbers are cast back on read.
  */
+#[Scoped]
 final class CourseAudioCoverageStats
 {
     public const WIDGET = 'audio_coverage';

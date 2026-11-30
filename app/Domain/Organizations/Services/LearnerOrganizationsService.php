@@ -8,6 +8,7 @@ use App\Domain\Organizations\Enums\MemberStatus;
 use App\Domain\Organizations\Exceptions\OrganizationMembershipException;
 use App\Models\Learner;
 use App\Models\OrganizationMember;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Collection;
  * group chat of the center (and ends by itself when the learner leaves all of them), so a "Leave"
  * button would only lie. The clients explain that instead.
  */
+#[Scoped]
 final class LearnerOrganizationsService
 {
     public function __construct(private readonly OrganizationMembershipService $memberships) {}

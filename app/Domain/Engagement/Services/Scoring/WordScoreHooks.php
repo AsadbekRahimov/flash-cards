@@ -13,6 +13,7 @@ use App\Domain\Learning\DTO\ScoredAnswer;
 use App\Domain\Learning\DTO\ScoreDayCount;
 use App\Domain\Learning\DTO\WordScoreOutcome;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -30,6 +31,7 @@ use Throwable;
  *
  * Nothing happens with the points off (the outcome carries neither). A failure of a hook is only reported: the answer is committed.
  */
+#[Scoped]
 final class WordScoreHooks implements AnswerScoreRecorder
 {
     public function __construct(

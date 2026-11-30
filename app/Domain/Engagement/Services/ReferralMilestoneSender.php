@@ -15,6 +15,7 @@ use App\Listeners\Engagement\SendReferralMilestoneMessage;
 use App\Models\Learner;
 use App\Models\NotificationLog;
 use App\Models\Subscription;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Log;
  * definite refusal by the Bot API deletes it too, so the retry may deliver. Nothing is sent for a grant that was skipped
  * (perpetual Pro, deleted or blocked learner), for a blocked learner or one whose DM is closed.
  */
+#[Scoped]
 final class ReferralMilestoneSender
 {
     public const NOTIFICATION_TYPE = 'referral_milestone';

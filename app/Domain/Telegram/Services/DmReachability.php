@@ -10,6 +10,7 @@ use App\Domain\Analytics\Services\ProductEventRecorder;
 use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\DB;
  * of nobody (a teacher, a stranger) is a no-op. The counter of the dashboard ({@see BotBlockedCounter}) is dropped after the commit
  * of a transition.
  */
+#[Scoped]
 final class DmReachability
 {
     /** Why a DM is closed: Telegram's answer to a send (the reasons of {@see TelegramForbiddenException}) or the `kicked` of `my_chat_member`. */

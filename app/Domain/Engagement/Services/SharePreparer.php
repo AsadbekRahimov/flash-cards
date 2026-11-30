@@ -19,6 +19,7 @@ use App\Domain\Telegram\Exceptions\TelegramRateLimitedException;
 use App\Domain\Telegram\Services\TelegramMessageRateLimiter;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -47,6 +48,7 @@ use Illuminate\Support\Str;
  *   While a pause lasts no call is made: 503 `share_failed {retry_after}` at once, so learners' taps cannot prolong the flood.
  * - **Analytics:** `share.prepared {kind, subject, via: mini_app, cached, photo}` on every id handed out.
  */
+#[Scoped]
 final class SharePreparer
 {
     public const CACHE_VERSION = 'v1';

@@ -8,6 +8,7 @@ use App\Domain\Telegram\Support\PollCallback;
 use App\Domain\Telegram\Support\TelegramText;
 use App\Models\Poll;
 use App\Models\PollOption;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * What a learner sees of a poll (docs/35 §1.5 "Сообщение", docs/04 B.5b). O3 builds the first message of the broadcast here; O5 adds
@@ -22,6 +23,7 @@ use App\Models\PollOption;
  * - Buttons one per row, `pl1:<token>:<position>`; with several answers every option shows ☐/☑ and the last row is "Отправить"
  *   (`pl1:<token>:s`). Built only through {@see BotButtons}.
  */
+#[Scoped]
 final class PollMessenger
 {
     /** Longer option labels make the buttons numbers and the options a list in the text. */

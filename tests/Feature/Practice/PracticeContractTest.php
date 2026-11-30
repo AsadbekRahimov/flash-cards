@@ -30,6 +30,7 @@ use App\Models\Word;
 use App\Models\WordTranslation;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -610,7 +611,11 @@ it('says `items_locked` on the wire - in the refusal of the opening and in the c
     $met = PracticeKit::words($lesson, 1, $learner);
     $unseen = PracticeKit::words($lesson, 1);
     PracticeItem::factory()->sentence()->published()->forLesson($lesson)->targeting($met)->create();                  // one to play
-    $hub = fn () => test()->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    $hub = function () use ($learner, $course, $lesson) {
+        Cache::flush(); // the test publishes tasks between the calls: the report of the hub is kept for 10 minutes
+
+        return test()->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    };
     $details = ['mode', 'available', 'required', 'reason', 'course', 'lesson_id'];
 
     // One to play and one locked make two of three: learning the lesson would not be enough.

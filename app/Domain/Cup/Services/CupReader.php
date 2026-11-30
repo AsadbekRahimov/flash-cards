@@ -14,6 +14,7 @@ use App\Models\CupParticipant;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * (the unique `(cup_id, learner_id)`); the models are hydrated from the joined row, the group is set as the relation the core reads
  * (`$cup->telegramGroup`), so a request pays one statement before the core, whatever the core asks of the cup.
  */
+#[Scoped]
 final class CupReader
 {
     /** The alias prefix of the scalars of {@see locate()} `$extra` in the row. */

@@ -10,6 +10,7 @@ use App\Domain\Billing\Services\EntitlementResolver;
 use App\Domain\Twa\Services\TodayProfileCache;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Cache;
  * path costs no SQL beyond the authentication: two cache reads (the version and the snapshot), one `add`, and the INSERT is written
  * after the response (`ProductEventBuffer`).
  */
+#[Scoped]
 final class ClientTimingRecorder
 {
     public const MARKER_PREFIX = 'analytics:client_timing:v1:';

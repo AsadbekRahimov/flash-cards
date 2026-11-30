@@ -9,6 +9,7 @@ use App\Domain\Analytics\Support\WilsonInterval;
 use App\Domain\Learners\Enums\ReminderVariant;
 use App\Domain\Learners\Services\ReminderExperiment;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +49,7 @@ use Illuminate\Support\Facades\DB;
  * @phpstan-type Arm array{assigned: int, metrics: array<string, Share|null>}
  * @phpstan-type Report array{experiment: string, from: string, to: string, arms: array<string, Arm>, immature_24h: int, immature_7d: int}
  */
+#[Scoped]
 final class ReminderExperimentReport
 {
     /** The measures in the order of the report; a null value of a measure in an arm = not applicable there. */

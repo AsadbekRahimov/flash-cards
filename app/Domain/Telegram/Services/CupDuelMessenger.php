@@ -20,6 +20,7 @@ use App\Models\Learner;
 use App\Models\NotificationLog;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\Log;
  * ONE statement reads the duel, its cup and group, both names, the recipient and the match; texts `lang/{ru,uz}/cup.php` (`duel_dm.*`)
  * in the recipient's language, names as the bot prints them ({@see DisplayName::forChat()}).
  */
+#[Scoped]
 final class CupDuelMessenger
 {
     public const NOTIFICATION_TYPE = 'cup_duel_dm';

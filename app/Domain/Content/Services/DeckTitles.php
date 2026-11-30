@@ -9,6 +9,7 @@ use App\Models\Course;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\Stage;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Titles of stages / lessons as the learner reads them - THE place that picks a name by locale (docs/03 §2.5-§2.6):
@@ -21,6 +22,7 @@ use App\Models\Stage;
  * Null means "no name of its own": the client names the module by its number in the reader's language ("Модуль 3" /
  * "3-modul", docs/14 §8).
  */
+#[Scoped]
 final class DeckTitles
 {
     /** The locale whose names live in a column of their own beside `title` (the column is `title_{locale}`). */

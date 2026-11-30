@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain\Telegram\Services;
 
+use Illuminate\Container\Attributes\Scoped;
+
 /**
  * Direct links to the Mini App (`https://t.me/{bot}[/{short_name}]?startapp={param}`).
  *
@@ -11,6 +13,7 @@ namespace App\Domain\Telegram\Services;
  * channels the Bot API rejects it. A plain URL button with a direct link opens the Mini App there,
  * and the target screen travels in `start_param` (base64url of the TWA path, decoded by the TWA router).
  */
+#[Scoped]
 final class MiniAppLinks
 {
     /** Telegram limit of the `startapp` parameter. */

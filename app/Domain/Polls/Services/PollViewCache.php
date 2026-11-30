@@ -11,6 +11,7 @@ use App\Domain\Telegram\Services\PollMessenger;
 use App\Models\Poll;
 use App\Models\PollOption;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Collection;
 
 /**
@@ -28,6 +29,7 @@ use Illuminate\Support\Collection;
  * the edit is committed no tap is shown the old text. Left: two edits of a draft within the same second (one version) with a tap
  * between them - the administrator's own test message, until the TTL.
  */
+#[Scoped]
 final class PollViewCache
 {
     public const VERSION = 'v2';

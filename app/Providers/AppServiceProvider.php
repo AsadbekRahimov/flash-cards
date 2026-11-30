@@ -168,7 +168,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PaymeAuth::class, static fn (): PaymeAuth => PaymeAuth::fromConfig());
         $this->app->bind(ClickSignature::class, static fn (): ClickSignature => ClickSignature::fromConfig());
 
-        // The method settings (docs/06 §12) are read per request, not a singleton: a `config()` change in a test applies at once.
+        // The method settings (docs/06 §12) are read per request, not a singleton: a `config()` change applies to the next request (in a test: after
+        // `app()->forgetScopedInstances()`, the #[Scoped] services hold the policy they were built with - docs/21 §3.5).
         $this->app->bind(LadderPolicy::class, static fn (): LadderPolicy => LadderPolicy::fromConfig());
         $this->app->bind(SprintPolicy::class, static fn (): SprintPolicy => SprintPolicy::fromConfig());
         $this->app->bind(HardRoundPolicy::class, static fn (): HardRoundPolicy => HardRoundPolicy::fromConfig());

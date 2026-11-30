@@ -14,6 +14,7 @@ use App\Domain\Game\Support\RunScoring;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\ClassCaravan;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  * `standings()` (cached 60 s while the caravan is active). The list is the short rows (a constant number of statements however many
  * caravans there are: the caravans, their groups and courses, the learner's boss runs); the table and the summary belong to one caravan.
  */
+#[Scoped]
 final class ClassCaravanOverview
 {
     public function __construct(

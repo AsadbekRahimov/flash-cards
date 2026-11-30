@@ -9,6 +9,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Operations\Support\PureCache;
 use App\Models\Word;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The only reader of word translations (docs/12 §1.7, §3.2):
@@ -29,6 +30,7 @@ use App\Models\WordTranslation;
  * changed, an entry written under the old one would lack the row of the new one and the text would silently be the legacy column.
  * The entries of the old fallback are never read again and expire; {@see forget()} drops those of the fallback in force.
  */
+#[Scoped]
 final class WordTranslationResolver
 {
     /**

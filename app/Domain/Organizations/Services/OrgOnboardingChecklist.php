@@ -12,6 +12,7 @@ use App\Models\OrganizationMemberInvitation;
 use App\Models\TelegramGroup;
 use App\Models\TrainingSession;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "First steps" of the `/org` dashboard (audit 2026-11-10 §4 P1): five yes / no facts for the signed-in staff member, computed
@@ -20,6 +21,7 @@ use App\Models\User;
  * group trainings. Step 1 is the user row itself. The widget hides the list once everything is done; nothing is cached — three indexed lookups cost less than a
  * cache round trip would save, and the list disappears after the first week.
  */
+#[Scoped]
 final class OrgOnboardingChecklist
 {
     public function build(User $user, Organization $organization): OrgChecklist

@@ -41,6 +41,7 @@ use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -71,6 +72,7 @@ use Illuminate\Support\Facades\Cache;
  * ({@see sprintProgress()}) and the session ends with `sprint_complete` + `can_continue` when another round would have
  * cards. Lesson sessions are not rounds.
  */
+#[Scoped]
 final class TrainingFlowService
 {
     public const PAYWALL_CACHE_PREFIX = 'paywall_shown:';

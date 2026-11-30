@@ -8,6 +8,7 @@ use App\Domain\Learning\Support\LadderPolicy;
 use App\Models\Organization;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * for the size of the class; nothing per row. With the threshold 0 (leeches off) the report is empty. The same rows narrowed
  * to one lesson are the "material to repeat" of an assignment ({@see self::toRepeat()}, one statement).
  */
+#[Scoped]
 final class OrgHardWordsReport
 {
     public const LIMIT = 100;

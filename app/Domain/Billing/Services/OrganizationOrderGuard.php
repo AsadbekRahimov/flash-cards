@@ -9,6 +9,7 @@ use App\Domain\Billing\Support\AutoRenewal;
 use App\Models\Organization;
 use App\Models\PaymentOrder;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\Log;
  * The `tier_mismatch` flag stays as the backstop for what slips through both (a Perform / Complete that
  * was already in flight): the money is credited, the tier is kept, the platform looks at the order.
  */
+#[Scoped]
 final class OrganizationOrderGuard
 {
     public const REFUSAL_TIER_CHANGED = 'tier_changed';

@@ -7,6 +7,7 @@ namespace App\Domain\Localization\Services;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use App\Models\TrainingSession;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Decides which interface language (ru / uz) a bot message is written in.
@@ -19,6 +20,7 @@ use App\Models\TrainingSession;
  *   - group chat:              `telegram_groups.meta['locale']` if supported, else default
  *   - teacher:                 default
  */
+#[Scoped]
 final class LocaleResolver
 {
     /** @return list<string> */

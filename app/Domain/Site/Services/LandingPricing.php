@@ -9,6 +9,7 @@ use App\Domain\Billing\Enums\SubscriptionProvider;
 use App\Domain\Billing\Support\OrgTiers;
 use App\Domain\Billing\Support\PriceFormatter;
 use App\Domain\Billing\Support\ProPromises;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Str;
 
 /**
@@ -24,6 +25,7 @@ use Illuminate\Support\Str;
  * The same goes for the limits it quotes (Free's new words per day, the decks of both plans): {@see limits()} reads
  * the numbers the app enforces, so the copy cannot drift from them.
  */
+#[Scoped]
 final class LandingPricing
 {
     /**

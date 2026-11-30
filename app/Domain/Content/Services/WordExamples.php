@@ -10,6 +10,7 @@ use App\Domain\Learning\Support\LadderPolicy;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Word;
 use App\Models\WordRepetition;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Which example a card shows (docs/25 §3.5, docs/06 §12.4).
@@ -23,6 +24,7 @@ use App\Models\WordRepetition;
  * Without additional examples the behaviour is the one before this class: the anchor, always. The rows come from the pure
  * cache ({@see LearningCache::wordExamples()}); a card that has not graduated never reads them.
  */
+#[Scoped]
 final class WordExamples
 {
     public function __construct(

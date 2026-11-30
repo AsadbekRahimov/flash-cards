@@ -12,6 +12,7 @@ use App\Models\Learner;
 use App\Models\Offer;
 use App\Models\Organization;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Log;
  * offer (`meta.dm_sent_at`), never to a blocked learner or a closed DM (a 403 closes it), and only while there
  * is something to pay with — the offer itself stays in the catalog either way.
  */
+#[Scoped]
 final class OfferMessenger
 {
     public function __construct(

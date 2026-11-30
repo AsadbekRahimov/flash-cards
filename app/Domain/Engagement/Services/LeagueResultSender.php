@@ -19,6 +19,7 @@ use App\Jobs\SendLeagueResultsJob;
 use App\Models\LeagueMember;
 use App\Models\NotificationLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\Log;
  * every member (gone, opted out, already messaged ...) BEFORE it takes a slot of that budget: a member who
  * will be skipped must not use up a message of the second.
  */
+#[Scoped]
 final class LeagueResultSender
 {
     public const NOTIFICATION_TYPE = 'league_result';

@@ -24,6 +24,7 @@ use App\Models\Organization;
 use App\Models\PaymentOrder;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -47,6 +48,7 @@ use Throwable;
  * provider pre-check (Stars pre_checkout, Payme CheckPerform/Create, Click Prepare) — unless the
  * provider is mid-payment on it (open transaction), in which case `offer_busy` is thrown.
  */
+#[Scoped]
 final class CheckoutService
 {
     public const VIA_TWA = 'twa';
@@ -292,10 +294,12 @@ final class CheckoutService
         $items = [];
 
         if ($subscriber instanceof Learner) {
+            $periodOffers = $this->offers->applicableForPeriods($subscriber, Plan::Pro, BillingPeriods::keys(), $now);
+
             foreach (BillingPeriods::keys() as $period) {
                 $listPrices = [];
                 $prices = [];
-                $periodOffer = $this->offers->applicableFor($subscriber, Plan::Pro, $period, $now);
+                $periodOffer = $periodOffers[$period] ?? null;
 
                 foreach (array_keys($currencies) as $currency) {
                     $list = $this->configuredPrice(Plan::Pro, $period, (string) $currency);

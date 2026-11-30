@@ -23,6 +23,7 @@ use App\Models\Challenge;
 use App\Models\Friendship;
 use App\Models\Learner;
 use App\Models\NotificationLog;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 
@@ -52,6 +53,7 @@ use Illuminate\Support\Facades\Log;
  * `request(opener → inviter)` is created — the link owner then accepts or declines it himself (a DM with
  * buttons, and "Incoming" in the app). A `ref_<code>` link offers no friendship at all.
  */
+#[Scoped]
 final class FriendsMessenger
 {
     public const PREFIX = 'fr1';

@@ -7,6 +7,7 @@ namespace App\Domain\Engagement\Services\Scoring;
 use App\Domain\Engagement\DTO\BoardCursor;
 use App\Domain\Engagement\DTO\BoardRow;
 use App\Domain\Engagement\DTO\BoardScope;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\DB;
  *               when all of them share the row's place.
  * No caching here: the callers cache what they show (the top) under their keys.
  */
+#[Scoped]
 final class ScoreBoard
 {
     /** The competition rank of a tuple in the scope: 1 + participants with a strictly better tuple. */

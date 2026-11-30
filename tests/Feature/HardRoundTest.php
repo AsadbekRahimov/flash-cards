@@ -391,6 +391,8 @@ it('is switched off by the flag: disabled, no opening, an open round is still re
     $session = hardRoundService()->open($learner, 'self');
 
     config(['learning.hard_round.enabled' => false]);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     $off = hardRoundService()->availability($learner);
 
     expect(hardRoundService()->enabled())->toBeFalse()

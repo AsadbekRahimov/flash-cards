@@ -6,6 +6,7 @@ namespace App\Domain\Learning\Services;
 
 use App\Models\ExamSession;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Projects the shared, canonical question list stored in
@@ -31,6 +32,7 @@ use App\Models\Learner;
  * are served with the identity permutation so in-flight exams finish exactly
  * as they started.
  */
+#[Scoped]
 final class ExamQuestionPersonalizer
 {
     public const ORDER_PER_LEARNER = 'per_learner';

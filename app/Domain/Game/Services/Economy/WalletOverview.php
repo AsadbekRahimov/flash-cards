@@ -12,6 +12,7 @@ use App\Models\GameCoinLedgerEntry;
 use App\Models\GameItem;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * buying and the equipping. Nothing here is cached (the balance, what he wears) and nothing is written; the wallet and the profile
  * are read in ONE statement (both rows are made lazily, a missing one is 0).
  */
+#[Scoped]
 final class WalletOverview
 {
     /** The lines of the ledger the wallet shows. */

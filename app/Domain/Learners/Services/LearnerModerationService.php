@@ -8,6 +8,7 @@ use App\Domain\Engagement\Services\MonthlyRatingService;
 use App\Models\AuditLog;
 use App\Models\Learner;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
  * Both are idempotent and write exactly one audit record per real change.
  * Who may do it is decided by `LearnerPolicy::update` at the call site.
  */
+#[Scoped]
 final class LearnerModerationService
 {
     public const ACTION_BLOCKED = 'learner.blocked';

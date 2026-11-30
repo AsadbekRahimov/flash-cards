@@ -18,6 +18,7 @@ use App\Models\Cup;
 use App\Models\CupParticipant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -41,6 +42,7 @@ use Throwable;
  *
  * Nothing of the client is a fact: the learner is the JWT's, the time is the server's, the answer of Telegram is the server's own call.
  */
+#[Scoped]
 final class CupMiniApp
 {
     /** One `cup.invite_viewed` per learner and cup within this window: the pilot counts unique learners (docs/33 §8). */

@@ -23,6 +23,7 @@ use App\Models\PaymentOrder;
 use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -64,6 +65,7 @@ use Illuminate\Support\Facades\Log;
  * pending orders of another tier are canceled (`OrganizationOrderGuard::cancelCompeting`, own
  * transaction, docs/13 §3 rule 1) — they could only ever be paid into a `tier_mismatch`.
  */
+#[Scoped]
 final class PaymentApplier
 {
     public const ACTION_REFUNDED = 'payment.refunded';

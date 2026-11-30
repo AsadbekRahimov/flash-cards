@@ -13,6 +13,7 @@ use App\Domain\Content\Services\Tts\NullSpeechSynthesizer;
 use App\Jobs\PregenerateExampleAudioJob;
 use App\Jobs\PregenerateWordAudioJob;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -37,6 +38,7 @@ use Throwable;
  * same disk, the same hash - of the sentence as it goes to the synthesizer (case and punctuation kept), so an example equal to
  * another one (or to a word sent the same way) shares its file. The additional examples (`word_examples`) are not voiced.
  */
+#[Scoped]
 final class WordAudioService
 {
     /** The headers of a word file on an S3 disk (docs/26 §9.5): the name follows the content, nothing can change it. */

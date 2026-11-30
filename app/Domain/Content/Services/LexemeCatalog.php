@@ -8,6 +8,7 @@ use App\Domain\Content\DTO\LexemeBackfillReport;
 use App\Domain\Content\Support\LexemeKey;
 use App\Models\Lexeme;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * The link is written with the query builder: it does not move `words.updated_at` (the word's content did not change), and a
  * link of the backfill is conditional on `lexeme_id IS NULL`, so it never overwrites a link a writer made meanwhile.
  */
+#[Scoped]
 final class LexemeCatalog
 {
     public const DEFAULT_LANGUAGE = 'en';

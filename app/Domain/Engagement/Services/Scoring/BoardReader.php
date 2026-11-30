@@ -10,6 +10,7 @@ use App\Domain\Engagement\DTO\BoardRow;
 use App\Domain\Engagement\DTO\BoardScope;
 use App\Domain\Learners\Services\ProEmojiService;
 use App\Domain\Operations\Support\PureCache;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The cached reading of one table of the word points v2 - a region of a month (docs/35 §2.4, R6-R7), "all time" and its regions
@@ -26,6 +27,7 @@ use App\Domain\Operations\Support\PureCache;
  *
  * @phpstan-import-type BoardRowArray from BoardRow
  */
+#[Scoped]
 final class BoardReader
 {
     public function __construct(

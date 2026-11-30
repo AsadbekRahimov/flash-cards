@@ -8,6 +8,7 @@ use App\Domain\Content\Support\Phrase;
 use App\Domain\Learning\DTO\GapFill;
 use App\Domain\Practice\DTO\MaterialWord;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Masks the word in its example for the gap-fill exercise (docs/13 §2.5, docs/06 §4.3).
@@ -21,6 +22,7 @@ use App\Models\Word;
  * A phrase (docs/35 §3.3 b, docs/06 §16) is masked in ITSELF, not in its example: its key word `meta.phrase.gap`, exactly once, as it
  * stands in the phrase, no inflected forms ({@see forCard()}, {@see inPhrase()}).
  */
+#[Scoped]
 final class GapFillBuilder
 {
     public const MASK = '____';

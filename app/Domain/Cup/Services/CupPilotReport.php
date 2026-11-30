@@ -7,6 +7,7 @@ namespace App\Domain\Cup\Services;
 use App\Domain\Analytics\Enums\ProductEventName;
 use App\Domain\Cup\Enums\CupStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * join on `cups.created_at` it estimated the heap of every cup as random and scanned all the participants). A period of more than
  * {@see MAX_IDS} cups goes by a subquery instead (the parameters of one statement are limited). Read only.
  */
+#[Scoped]
 final class CupPilotReport
 {
     /** A group "came back" when it published its next cup within this many days after the finish (docs/33 §8). */

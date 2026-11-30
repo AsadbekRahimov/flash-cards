@@ -14,6 +14,7 @@ use App\Models\BattleParticipant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -36,6 +37,7 @@ use Throwable;
  * throws is reported (`report()`) and the pass goes on to the next one; the expiry step is guarded the same way. A match that is
  * not due by the clock (`isDue` on the row read without a lock, with its participants) is not even locked (М6).
  */
+#[Scoped]
 final class BattleJanitor
 {
     public function __construct(

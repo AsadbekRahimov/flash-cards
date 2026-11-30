@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Practice\Services\Battle;
 
 use App\Domain\Practice\Enums\PracticeMode;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The numbers of the battle from `config/practice.php` (`practice.battle.*`, docs/16 §3.1), read in one place and never
  * below one. The clocks of a match are computed from them on the server; the clients only display them.
  */
+#[Scoped]
 final class BattleSettings
 {
     /**

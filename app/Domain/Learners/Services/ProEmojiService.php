@@ -10,6 +10,7 @@ use App\Domain\Billing\Support\PaidSubscriptionQuery;
 use App\Domain\Learners\Exceptions\ProEmojiProRequiredException;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * The write itself is {@see LearnerSettingsService::update()} (`pro_emoji`), under its row lock and with its `settings.changed`.
  */
+#[Scoped]
 final class ProEmojiService
 {
     /** @return array<string, string> code => emoji, in the order of the picker */

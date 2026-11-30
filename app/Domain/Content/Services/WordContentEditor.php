@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services;
 use App\Domain\Learning\Services\LearningCache;
 use App\Models\Word;
 use App\Models\WordExample;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -18,6 +19,7 @@ use LogicException;
  *
  * Every write takes the word row first (`FOR UPDATE`), so two editors of one word cannot give two examples one position.
  */
+#[Scoped]
 final class WordContentEditor
 {
     public const MAX_EXAMPLES = VocabularyImporter::MAX_EXAMPLES;

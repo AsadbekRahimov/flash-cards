@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\Engagement\Services;
 
+use Illuminate\Container\Attributes\Scoped;
+
 /**
  * Random `learners.referral_code` values (docs/13 §1.5): `code_length` characters of an alphabet
  * without 0/O/1/I — read aloud and typed by hand. A separate class so tests can force a collision.
  */
+#[Scoped]
 class ReferralCodeGenerator
 {
     public const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

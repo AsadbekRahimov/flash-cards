@@ -19,6 +19,7 @@ use App\Models\ExamSession;
 use App\Models\Learner;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ use Illuminate\Support\Facades\DB;
  * A mock without a single answer is closed without an `exam_results` row and does not take
  * part in anybody else's distribution.
  */
+#[Scoped]
 final class MockExamService
 {
     private const CACHE_PREFIX = 'mock_exam:distribution:course:';

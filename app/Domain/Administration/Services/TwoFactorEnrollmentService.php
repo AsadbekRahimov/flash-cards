@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Administration\Services;
 
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+#[Scoped]
 final class TwoFactorEnrollmentService
 {
     public function enroll(User $user, string $secret): bool

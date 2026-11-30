@@ -21,6 +21,7 @@ use App\Models\LeagueMonthCandidate;
 use App\Models\Learner;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\DB;
  * them), so a disqualification before it shifts the places by itself; after it the places are history: no
  * disqualification, no reinstatement, no change of prizes — only "prize delivered".
  */
+#[Scoped]
 final class MonthlyRatingReviewService
 {
     public const ACTION_CONFIRMED = 'league_month.confirmed';

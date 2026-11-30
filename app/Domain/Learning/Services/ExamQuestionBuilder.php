@@ -13,6 +13,7 @@ use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -67,6 +68,7 @@ use Illuminate\Database\Eloquent\Builder;
  * words of the course, the listed words themselves, and the public platform
  * courses as the last resort.
  */
+#[Scoped]
 final class ExamQuestionBuilder
 {
     public const OPTIONS_PER_QUESTION = 4;

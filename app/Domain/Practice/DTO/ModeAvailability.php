@@ -59,4 +59,31 @@ final readonly class ModeAvailability
     {
         return ['available' => $this->available, 'required' => $this->required, 'reason' => $this->reason];
     }
+
+    /**
+     * The form kept in the cache ({@see PracticeAvailabilityCache}): {@see toArray()} plus the flag, which `reason` does not give
+     * ({@see unavailable()} is not available and has no reason).
+     *
+     * @return array{is_available: bool, available: int, required: int, reason: string|null}
+     */
+    public function toStoredArray(): array
+    {
+        return ['is_available' => $this->isAvailable, ...$this->toArray()];
+    }
+
+    /**
+     * Back from {@see toStoredArray()}; null when the row is not of that shape.
+     *
+     * @param  array<array-key, mixed>  $row
+     */
+    public static function fromArray(array $row): ?self
+    {
+        $reason = $row['reason'] ?? null;
+        if (! is_bool($row['is_available'] ?? null) || ! is_numeric($row['available'] ?? null) || ! is_numeric($row['required'] ?? null)
+            || ! ($reason === null || is_string($reason))) {
+            return null;
+        }
+
+        return new self($row['is_available'], (int) $row['available'], (int) $row['required'], $reason);
+    }
 }

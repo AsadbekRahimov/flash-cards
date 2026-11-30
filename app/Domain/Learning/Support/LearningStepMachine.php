@@ -8,6 +8,7 @@ use App\Domain\Learning\Enums\RepetitionState;
 use App\Domain\Learning\Services\SpacedRepetitionEngine;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The Anki-style minute-step machine shared by every scheduler (docs/06 §3.1–3.4, docs/13 §2.5):
@@ -20,6 +21,7 @@ use Carbon\CarbonImmutable;
  *
  * Extracted verbatim from SpacedRepetitionEngine (behaviour unchanged, covered by its tests).
  */
+#[Scoped]
 final class LearningStepMachine
 {
     public function __construct(private readonly LearningPolicy $policy) {}

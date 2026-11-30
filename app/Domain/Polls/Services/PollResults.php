@@ -7,6 +7,7 @@ namespace App\Domain\Polls\Services;
 use App\Domain\Polls\Enums\PollDeliveryStatus;
 use App\Models\Poll;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  *    "not a test" of the CHECK `is_test = (learner_id IS NULL)` and an index condition);
  *  - the votes by option - `(poll_id, poll_option_id)`, the few test deliveries of the poll excluded by a hashed subplan.
  */
+#[Scoped]
 final class PollResults
 {
     /**

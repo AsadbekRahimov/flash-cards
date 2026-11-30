@@ -7,6 +7,7 @@ namespace App\Domain\Learning\Services;
 use App\Domain\Analytics\Enums\ProductEventName;
 use App\Domain\Learning\Enums\ExerciseType;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * mismatches, a small set), the denominator by `training_reviews (created_at, learner_id)` — the range the scheduler
  * comparison of the same dashboard already reads; the figure is cached by the widget.
  */
+#[Scoped]
 final class SelfGradeHonestyService
 {
     /** @return array{mismatches: int, wrong_objective: int} */

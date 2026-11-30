@@ -18,12 +18,14 @@ use App\Models\User;
 use App\Models\Word;
 use App\Models\WordExample;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
+#[Scoped]
 final class VocabularyImporter
 {
     public const MAX_BYTES = 2 * 1024 * 1024; // 2 MB

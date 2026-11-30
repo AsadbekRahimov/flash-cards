@@ -11,6 +11,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Models\LearnerScorePeriod;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -38,6 +39,7 @@ use LogicException;
  *
  * The dates are written through {@see StoredDate} (the representation the `date` columns compare by on sqlite too).
  */
+#[Scoped]
 final class ScorePeriodService
 {
     public function __construct(private readonly ScoreRules $rules) {}

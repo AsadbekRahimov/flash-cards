@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Operations\Support;
 
+use Illuminate\Container\Attributes\Scoped;
 use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
 
@@ -22,6 +23,7 @@ use Monolog\Processor\ProcessorInterface;
  *
  * Registered on each channel by {@see RedactSecretsInLogs} (`tap` in config/logging.php).
  */
+#[Scoped]
 final class RedactingLogProcessor implements ProcessorInterface
 {
     public function __invoke(LogRecord $record): LogRecord

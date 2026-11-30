@@ -14,6 +14,7 @@ use App\Models\TelegramGroup;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Passwords\PasswordBroker;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -37,6 +38,7 @@ use LogicException;
  * order of docs/13 §3): at least one owner remains; a group is only ever assigned to a teacher
  * of the SAME organization. Mail goes out after the commit.
  */
+#[Scoped]
 final class OrganizationStaffService
 {
     public const AUDIT_INVITED = 'organization.staff_invited';

@@ -23,6 +23,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Domain\Practice\Support\IsoTime;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -57,6 +58,7 @@ use Illuminate\Support\Facades\DB;
  *
  * @phpstan-import-type LimitsBlock from GameLimitState
  */
+#[Scoped]
 final class GameLimits
 {
     private const PROFILE_SCOPE = ' from learners left join game_profiles on game_profiles.learner_id = learners.id where learners.id = ?';

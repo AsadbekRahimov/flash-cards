@@ -11,6 +11,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -44,6 +45,7 @@ use Throwable;
  * Deliberately not final: tests of the review transaction replace it with a
  * double to observe the call and to fault it (rollback of the grade).
  */
+#[Scoped]
 class DailyStatsService
 {
     public function __construct(

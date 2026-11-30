@@ -9,12 +9,14 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Support\TwaScreen;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The bot's minimal "Today" (`/today`, and `/start` of a learner who has finished the onboarding):
  * how many cards are due and a button into the TWA. The full screen — goal, streak, course
  * progress — is the TWA's `GET /api/twa/today` (docs/12 §7.3); this one has no dependency on it.
  */
+#[Scoped]
 final class TodayScreen
 {
     public function __construct(

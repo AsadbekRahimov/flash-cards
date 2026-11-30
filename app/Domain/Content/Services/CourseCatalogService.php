@@ -23,6 +23,7 @@ use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
@@ -46,6 +47,7 @@ use Illuminate\Support\Facades\DB;
  * each - nothing of the learner, docs/19 K3) plus the learner's own `done` per lesson, one query that follows what they have
  * studied. The tree is dropped by {@see forgetCourseTree()} whenever a course's words, lessons, modules or status change.
  */
+#[Scoped]
 final class CourseCatalogService
 {
     private const PUBLISHED_CACHE_PREFIX = 'catalog:courses:published:v2:';

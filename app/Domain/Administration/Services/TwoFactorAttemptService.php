@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Administration\Services;
 
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -14,6 +15,7 @@ use PragmaRX\Google2FA\Google2FA;
  * Brute-force protection of the 2FA endpoints (per account, per hour and per IP) and TOTP replay
  * protection (a time step accepted once is never accepted again).
  */
+#[Scoped]
 final class TwoFactorAttemptService
 {
     public const ACCOUNT_MAX_ATTEMPTS = 5;

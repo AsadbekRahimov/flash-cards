@@ -21,6 +21,7 @@ use App\Models\Challenge;
 use App\Models\Friendship;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ use Throwable;
  * yesterday) — never StreakService::current(), which may write to somebody else's learner row. The number of
  * learned words is a few minutes old (a per-learner cache, {@see LearnerStatsService::cachedWordsLearnedFor()}).
  */
+#[Scoped]
 final class FriendshipService
 {
     public function __construct(

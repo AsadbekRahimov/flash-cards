@@ -10,6 +10,7 @@ use App\Domain\Practice\DTO\PairsRound;
 use App\Domain\Practice\DTO\SnapshotElement;
 use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Exceptions\PracticeException;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Grades a round of "Find the pairs" (docs/16 §5.5). Pure: the table `pairs` of the element and the state of the round are all it
@@ -31,6 +32,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
  * for each pair that is right (`practice.battle.points.pair`, at most 100 for a round), `correct` only when all of them are. The reveal
  * - the right table and the words matched right - is for the battle to show once the round is resolved: never with the answer.
  */
+#[Scoped]
 final class PairsGrader
 {
     /**

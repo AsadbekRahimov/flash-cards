@@ -9,6 +9,7 @@ use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Exceptions\PracticeException;
 use App\Domain\Practice\Support\PracticeTextNormalizer;
 use App\Domain\Practice\Support\SpellingVariants;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Grades the form of a word the learner typed (docs/16 §5.6): `correct`, `wrong` or `skipped` - there is NO `typo`. A pure
@@ -28,6 +29,7 @@ use App\Domain\Practice\Support\SpellingVariants;
  * `reveal` holds what the grader knows - `your_text` (null when skipped) and `same_as_base`; the mode adds the right forms and the
  * texts of the element. `points`: 100 / 0 (the interface; no battle plays the mode).
  */
+#[Scoped]
 final class WordFormGrader
 {
     /** The longest "your text" kept and shown back. */

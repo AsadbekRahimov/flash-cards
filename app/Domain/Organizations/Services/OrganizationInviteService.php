@@ -9,6 +9,7 @@ use App\Models\OrganizationInvite;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Log;
 
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Log;
  * Invite codes of an organization (docs/13 §1.3, §6.2): create / deactivate / deep-link.
  * Redeeming a code is OrganizationMembershipService::joinByInvite.
  */
+#[Scoped]
 final class OrganizationInviteService
 {
     /** Unambiguous alphabet: no 0/O/1/I (docs/13 §1.3). */

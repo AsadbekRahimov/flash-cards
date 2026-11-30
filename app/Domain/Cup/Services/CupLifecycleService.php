@@ -22,6 +22,7 @@ use App\Models\Course;
 use App\Models\Cup;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\DB;
  * Lock order of the cup (one for every path, no cycles): `cups → cup_round_attempts → cup_participants → cup_day_scores`. The start
  * and the finish lock the cup first; joining takes `FOR SHARE` of the cup, so a join and a start / finish are ordered, never mixed.
  */
+#[Scoped]
 final class CupLifecycleService
 {
     public function __construct(

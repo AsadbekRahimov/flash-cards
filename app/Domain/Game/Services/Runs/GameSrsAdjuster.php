@@ -7,6 +7,7 @@ namespace App\Domain\Game\Services\Runs;
 use App\Domain\Learning\Services\ReviewPull;
 use App\Models\GameWordMiss;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The one rule of the game about the schedule (docs/18 §5, §12.4; docs/06 §5a): a mistake in a run brings the word's repetition
@@ -22,6 +23,7 @@ use Carbon\CarbonImmutable;
  * repeat finds `next_review_at <= now` and changes nothing; `misses` grows once per accepted mistake because only the first accepted
  * request reaches here (a repeated `request_id` answers from the journal).
  */
+#[Scoped]
 final class GameSrsAdjuster
 {
     public function __construct(private readonly ReviewPull $pull) {}

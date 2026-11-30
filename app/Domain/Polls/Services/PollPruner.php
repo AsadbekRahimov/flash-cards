@@ -7,6 +7,7 @@ namespace App\Domain\Polls\Services;
 use App\Domain\Polls\Enums\PollStatus;
 use App\Models\Poll;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * The same command removes the orphaned pictures of `polls/` ({@see pruneOrphanImages()}).
  */
+#[Scoped]
 final class PollPruner
 {
     /** A file of `polls/` no poll refers to is deleted once it is this old: a form being filled keeps its upload. */

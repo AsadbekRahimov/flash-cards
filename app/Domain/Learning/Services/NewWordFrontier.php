@@ -7,6 +7,7 @@ namespace App\Domain\Learning\Services;
 use App\Domain\Content\Services\CourseCatalogService;
 use App\Domain\Learning\DTO\NewWordFrontierHint;
 use App\Domain\Operations\Support\PureCache;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -49,6 +50,7 @@ use Throwable;
  * Never throws: a pure cache that is unreachable or hung (docs/19 §4.1) degrades to "no hint" (the full query) and a
  * write that fails is reported and forgotten. No state is kept in the instance (Octane).
  */
+#[Scoped]
 final class NewWordFrontier
 {
     /** The value of "nothing unseen is left in the course". */

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Telegram\Services;
 
 use App\Domain\Telegram\Contracts\TelegramClient;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The bot side of "Delete account" (`/delete_account`, the button of `/settings`): the confirmation with two inline
  * buttons. The buttons (`del1:yes` / `del1:no`) are handled by DeleteAccountCallbackHandler; nothing is deleted before
  * the learner taps "yes". The words are in `bot.delete_account.*`.
  */
+#[Scoped]
 final class AccountDeletionMessenger
 {
     public const PREFIX = 'del1';

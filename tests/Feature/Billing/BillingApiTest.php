@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\FakeBillingProvider;
 
 uses(RefreshDatabase::class);
@@ -72,6 +73,19 @@ it('lists what can be bought with the enabled providers and no subscription', fu
         ->assertJsonPath('providers', ['telegram_stars', 'payme'])
         ->assertJsonPath('offer', null)
         ->assertJsonPath('subscription', null);
+});
+
+it('reads the offers table once for the whole catalog', function (): void {
+    $learner = Learner::factory()->create();
+    Offer::factory()->create(['learner_id' => $learner->id, 'discount_pct' => 30, 'period' => null]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    app(CheckoutService::class)->catalog($learner);
+    $offerQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains((string) $q['query'], 'from "offers"'));
+    DB::disableQueryLog();
+
+    expect($offerQueries)->toHaveCount(1);
 });
 
 it('has nothing to sell when no provider is enabled', function (): void {

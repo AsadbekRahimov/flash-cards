@@ -13,6 +13,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Telegram\Handlers\ProCallbackHandler;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The text and buttons of `/pro` (docs/13 §5): the learner's plan, the auto-renewal state and — when
@@ -21,6 +22,7 @@ use Carbon\CarbonImmutable;
  * ({@see ProCallbackHandler}), so opening the menu does not use up the
  * learner's pending-order allowance. Without a sellable provider the screen says "Pro is coming".
  */
+#[Scoped]
 final class ProScreen
 {
     /** `callback_data` prefix: a versioned format, like `onb1` / `set1`. */

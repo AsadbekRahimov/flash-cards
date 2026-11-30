@@ -9,6 +9,7 @@ use App\Domain\Engagement\Support\CardCanvas;
 use App\Domain\Engagement\Support\CardPalette;
 use App\Models\Achievement;
 use GdImage;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -31,6 +32,7 @@ use RuntimeException;
  * The disk, the directory, the public address and the primitives ({@see CardCanvas}) are shared with the 9:16 story card
  * ({@see StoryCardRenderer}), which keeps its files next to these under the same rules.
  */
+#[Scoped]
 final class AchievementCardRenderer
 {
     use CardCanvas;

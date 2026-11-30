@@ -10,6 +10,7 @@ use App\Domain\Operations\Support\PureCache;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The part of `GET /me` that does not change from one answer to the next (docs/19 K9): the plan, the learner's Telegram
@@ -39,6 +40,7 @@ use Closure;
  *   active_course: array{slug: string, title: string}|null
  * }
  */
+#[Scoped]
 final class MeProfileCache
 {
     public const PREFIX = 'twa:me:v1:';

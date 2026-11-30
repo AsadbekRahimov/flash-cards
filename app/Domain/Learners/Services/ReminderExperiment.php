@@ -9,6 +9,7 @@ use App\Domain\Learners\DTO\ReminderContent;
 use App\Domain\Learners\Enums\ReminderVariant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -19,6 +20,7 @@ use Throwable;
  * {@see ExperimentBucket} of the learner id: no column, the same arm on every send. The time and the frequency of the
  * reminders are not touched: the arm only decides whether a question is built.
  */
+#[Scoped]
 final class ReminderExperiment
 {
     public function __construct(private readonly ReminderQuizBuilder $quizzes) {}

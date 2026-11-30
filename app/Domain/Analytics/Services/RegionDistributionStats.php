@@ -8,6 +8,7 @@ use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Learners\Services\OnboardingService;
 use App\Domain\Learners\Support\Regions;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * «Ученики по регионам» of the dashboard (docs/35 §2.4, R5): the learners who finished the onboarding, not deleted, by
@@ -16,6 +17,7 @@ use App\Models\Learner;
  * has at most 16 rows). It runs at most once per {@see FRESH_SECONDS} (10 minutes) for every viewer together: the figures are
  * cached as an array of scalars ({@see WidgetCache}, `admin:widget:regions:v1:all`).
  */
+#[Scoped]
 final class RegionDistributionStats
 {
     public const WIDGET = 'regions';

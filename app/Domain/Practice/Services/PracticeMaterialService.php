@@ -23,6 +23,7 @@ use App\Models\Lesson;
 use App\Models\PracticeItemVersion;
 use App\Models\Word;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -53,6 +54,7 @@ use Illuminate\Support\Facades\DB;
  * Everything read here is remembered by the {@see MaterialScope} it was read for: the four modes of a hub ask for the
  * same words and tasks, and the database is asked once. The tasks of ALL the types come in one pass.
  */
+#[Scoped]
 final class PracticeMaterialService
 {
     /** How many ids of learned words a top-up reads at a time after its sample ({@see learnedCourseWordsOutsideLesson()}). */

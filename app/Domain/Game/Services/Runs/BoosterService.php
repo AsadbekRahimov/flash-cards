@@ -25,6 +25,7 @@ use App\Models\GameRun;
 use App\Models\GameRunAttempt;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,6 +44,7 @@ use Illuminate\Support\Facades\DB;
  * flask more and the maximum raised to `game.run.flasks_max_with_booster`; `second_chance` - the first mistake of the run costs no flask
  * ({@see RunScoring}). What was used lives in `state.boosters.used`, so the view of a run reads it without a query.
  */
+#[Scoped]
 final class BoosterService
 {
     public function __construct(

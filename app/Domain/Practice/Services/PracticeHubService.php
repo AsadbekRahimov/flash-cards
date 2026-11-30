@@ -17,6 +17,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
 use App\Models\Battle;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Collection;
  * paywall opens on the tap). A learner without access (`off`, `not_in_pilot`) gets 403 `practice_unavailable`. `limits` -
  * the Free limits of the day (docs/18 G1, one statement; `null` for Pro and behind the paywall).
  */
+#[Scoped]
 final class PracticeHubService
 {
     public function __construct(
@@ -40,6 +42,7 @@ final class PracticeHubService
         private readonly LocaleResolver $locales,
         private readonly PracticeLimits $limits,
         private readonly PracticeRecords $records,
+        private readonly PracticeAvailabilityCache $availabilityCache,
     ) {}
 
     /**
@@ -60,7 +63,13 @@ final class PracticeHubService
 
         $availability = $access->isProRequired()
             ? []
-            : $this->material->availability(MaterialScope::forCount($course, $lesson), $learner, new LocaleSet([$locale]));
+            : $this->availabilityCache->remember(
+                $learner,
+                $course,
+                $lesson,
+                $locale,
+                fn (): array => $this->material->availability(MaterialScope::forCount($course, $lesson), $learner, new LocaleSet([$locale])),
+            );
 
         // The personal bests (one statement): only the modes with a clock show one.
         $records = $access->isProRequired() ? [] : $this->records->forLearner($learner->id);

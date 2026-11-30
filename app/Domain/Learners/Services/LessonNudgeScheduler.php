@@ -8,6 +8,7 @@ use App\Domain\Learning\Events\LessonWithNewWordsFinished;
 use App\Jobs\SendLessonNudgeJob;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -23,6 +24,7 @@ use Throwable;
  * Nothing is queued (and no marker set) for a learner the job would skip anyway: switched off, banned, the DM closed or the
  * reminders off. No statement of its own: the learner is the row `/finish` already has.
  */
+#[Scoped]
 final class LessonNudgeScheduler
 {
     /** How long the marker outlives the local day: a job of 23:50 + 45 min still finds it while it runs. */

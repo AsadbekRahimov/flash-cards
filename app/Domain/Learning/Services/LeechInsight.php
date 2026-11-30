@@ -8,6 +8,7 @@ use App\Domain\Learning\Enums\ExerciseType;
 use App\Domain\Learning\Support\LadderPolicy;
 use App\Models\Word;
 use App\Models\WordRepetition;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Cost: ONE statement, and only for a leech (`lapses >= learning.leech.threshold`) — the usual card never gets here.
  */
+#[Scoped]
 final class LeechInsight
 {
     private const RECENT_WRONG_PICKS = 5;

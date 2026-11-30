@@ -17,6 +17,7 @@ use App\Models\BattleAnswer;
 use App\Models\BattleParticipant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,7 @@ use Illuminate\Support\Str;
  * save the player who sends it once their grace has run out - the outcome is the clock's, not the order of the requests
  * (18.12a: two players who both left and one of whom comes back first get `both_absent`, not a win of the one who came back).
  */
+#[Scoped]
 final class BattleClock
 {
     /** `meta.left`: the role of the player whose absence canceled the room. */

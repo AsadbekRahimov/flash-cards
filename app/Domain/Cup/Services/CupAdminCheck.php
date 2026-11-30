@@ -9,12 +9,14 @@ use App\Domain\Cup\Exceptions\CupException;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Is this Telegram user an administrator of the chat?" (docs/33 §3.3) - asked of Telegram EVERY time, never cached and never taken
  * from the client: the user id is `callback_query.from.id` of the signed webhook or `learners.telegram_user_id` of the JWT, both
  * resolved by the caller. Only `creator` and `administrator` count. A failure of Telegram is a refusal, never a "yes".
  */
+#[Scoped]
 final class CupAdminCheck
 {
     private const ADMIN_STATUSES = ['creator', 'administrator'];

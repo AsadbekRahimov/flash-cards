@@ -8,6 +8,7 @@ use App\Domain\Billing\Enums\SubscriptionStatus;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * `OrganizationObserver` on the Eloquent save. Linking groups is {@see OrganizationGroupLinker}.
  * Who may do it is decided by `OrganizationPolicy` at the call site.
  */
+#[Scoped]
 final class OrganizationAdminService
 {
     public const ACTION_STATUS_CHANGED = 'organization.status_changed';

@@ -21,6 +21,7 @@ use App\Domain\Practice\Services\Modes\PracticeModeHandler;
 use App\Models\Course;
 use App\Models\Learner;
 use App\Models\PracticeItemVersion;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 
 /**
@@ -34,6 +35,7 @@ use InvalidArgumentException;
  * tasks (`RetryMaterial`: the way "repeat the mistakes" narrows it), so the handler reads, voices and lays out exactly those; a
  * dictation whose clip is not on the disk is dropped there (the handler refuses it, as it refuses a retry without a clip).
  */
+#[Scoped]
 final class PracticeTaskAdapter implements TaskHandler
 {
     public function __construct(private readonly ModeRegistry $modes) {}

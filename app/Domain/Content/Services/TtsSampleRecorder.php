@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services;
 
 use App\Domain\Content\Contracts\SpeechSynthesizer;
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Throwable;
@@ -23,6 +24,7 @@ use Throwable;
  *
  * @phpstan-type SampleRow array{name: string, text: string, sent: string, file: string|null, bytes: int|null, error: string|null}
  */
+#[Scoped]
 final class TtsSampleRecorder
 {
     /**

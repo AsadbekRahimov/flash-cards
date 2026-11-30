@@ -14,6 +14,7 @@ use App\Models\AuditLog;
 use App\Models\TelegramLinkToken;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Log;
  * {@see self::AUDIT_SUPERSEDED}); a VERIFIED holder is refused (`telegram_taken`). The person may disconnect from the bot
  * themselves (`/unlink`, {@see unlinkByTelegram()}), after which the bot treats them as a learner again.
  */
+#[Scoped]
 final class TelegramAccountLinkService
 {
     public const AUDIT_LINKED = 'user.telegram_linked';

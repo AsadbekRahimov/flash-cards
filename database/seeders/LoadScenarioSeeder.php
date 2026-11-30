@@ -8,6 +8,7 @@ use App\Domain\Engagement\Exceptions\FriendshipException;
 use App\Domain\Engagement\Services\FriendshipService;
 use App\Domain\Operations\Services\LoadTestClassroom;
 use App\Domain\Operations\Services\LoadTestTokenIssuer;
+use App\Domain\Practice\Services\PracticeAvailabilityCache;
 use App\Models\Course;
 use App\Models\Learner;
 use Illuminate\Database\Seeder;
@@ -39,9 +40,14 @@ use RuntimeException;
  */
 final class LoadScenarioSeeder extends Seeder
 {
-    private const CHUNK_LEARNERS = 200;
-
+    /**
+     * Rows per `word_repetitions` upsert. Rows are flushed as soon as this many are collected, so the peak memory does not
+     * depend on the number of learners or words (one big array per learner chunk exhausted a 128M PHP CLI memory_limit).
+     */
     private const UPSERT_ROWS = 1000;
+
+    /** Rows per upsert of this run; a property only so that a test can force several portions. */
+    public int $upsertRows = self::UPSERT_ROWS;
 
     public function run(): void
     {
@@ -74,6 +80,11 @@ final class LoadScenarioSeeder extends Seeder
         $this->introduce($soloIds, $wordIds);
         if ($memberIds !== []) {
             $this->introduce($memberIds, $lesson === null ? $wordIds : array_values(array_diff($wordIds, $classroom->lessonWordIds($lesson))));
+        }
+        // The rows are written directly, past CardPicker: the practice hub's report of these learners is another one now.
+        $availability = app(PracticeAvailabilityCache::class);
+        foreach ($learnerIds as $learnerId) {
+            $availability->bump($learnerId);
         }
         Learner::query()->whereIn('id', $learnerIds)->update(['practice_pilot_at' => now(), 'active_course_id' => $course->id]);
         [$made, $existing, $failed] = $this->befriend($learnerIds);
@@ -196,41 +207,51 @@ final class LoadScenarioSeeder extends Seeder
         $due = $now->copy()->subHour()->toDateTimeString();
         $stamp = $now->toDateTimeString();
 
-        foreach (array_chunk($learnerIds, self::CHUNK_LEARNERS) as $chunk) {
-            $rows = [];
-            foreach ($chunk as $learnerId) {
-                foreach ($wordIds as $index => $wordId) {
-                    $repetitions = 2 + ($index % 6);
-                    $rows[] = [
-                        'learner_id' => $learnerId,
-                        'word_id' => $wordId,
-                        'repetitions' => $repetitions,
-                        'interval_days' => 6,
-                        'easiness_factor' => 2.5,
-                        'last_quality' => 4,
-                        'last_reviewed_at' => $now->copy()->subDays(6)->toDateTimeString(),
-                        'next_review_at' => $due,
-                        'is_hard' => false,
-                        'introduced_mode' => 'lesson',
-                        'state' => 'review',
-                        'learning_step' => 0,
-                        'lapses' => 0,
-                        'scheduler' => 'sm2',
-                        'meta' => '{}',
-                        'created_at' => $stamp,
-                        'updated_at' => $stamp,
-                    ];
+        $rows = [];
+        $lastReviewedAt = $now->copy()->subDays(6)->toDateTimeString();
+
+        foreach ($learnerIds as $learnerId) {
+            foreach ($wordIds as $index => $wordId) {
+                $rows[] = [
+                    'learner_id' => $learnerId,
+                    'word_id' => $wordId,
+                    'repetitions' => 2 + ($index % 6),
+                    'interval_days' => 6,
+                    'easiness_factor' => 2.5,
+                    'last_quality' => 4,
+                    'last_reviewed_at' => $lastReviewedAt,
+                    'next_review_at' => $due,
+                    'is_hard' => false,
+                    'introduced_mode' => 'lesson',
+                    'state' => 'review',
+                    'learning_step' => 0,
+                    'lapses' => 0,
+                    'scheduler' => 'sm2',
+                    'meta' => '{}',
+                    'created_at' => $stamp,
+                    'updated_at' => $stamp,
+                ];
+
+                if (count($rows) >= $this->upsertRows) {
+                    $this->upsertRepetitions($rows);
+                    $rows = [];
                 }
             }
-
-            foreach (array_chunk($rows, self::UPSERT_ROWS) as $batch) {
-                DB::table('word_repetitions')->upsert(
-                    $batch,
-                    ['learner_id', 'word_id'],
-                    ['repetitions', 'interval_days', 'easiness_factor', 'last_quality', 'last_reviewed_at', 'next_review_at', 'is_hard', 'state', 'learning_step', 'lapses', 'scheduler', 'updated_at'],
-                );
-            }
         }
+
+        if ($rows !== []) {
+            $this->upsertRepetitions($rows);
+        }
+    }
+
+    /** @param  list<array<string, mixed>>  $rows */
+    private function upsertRepetitions(array $rows): void
+    {
+        DB::table('word_repetitions')->upsert(
+            $rows,
+            ['learner_id', 'word_id'],
+            ['repetitions', 'interval_days', 'easiness_factor', 'last_quality', 'last_reviewed_at', 'next_review_at', 'is_hard', 'state', 'learning_step', 'lapses', 'scheduler', 'updated_at'],
+        );
     }
 
     /**

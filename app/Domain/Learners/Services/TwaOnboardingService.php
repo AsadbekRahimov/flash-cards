@@ -21,6 +21,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Course;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +40,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Nothing is cached per learner: the reads are the learner (already loaded by the auth), the cached catalog and the cached plan.
  */
+#[Scoped]
 final class TwaOnboardingService
 {
     public function __construct(

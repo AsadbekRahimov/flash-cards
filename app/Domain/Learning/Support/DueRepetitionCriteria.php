@@ -7,6 +7,7 @@ namespace App\Domain\Learning\Support;
 use App\Domain\Learning\Enums\RepetitionState;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
  * (`words.is_active = false`) are excluded too: the picker never serves them,
  * so a reminder about them could not be acted upon.
  */
+#[Scoped]
 final class DueRepetitionCriteria
 {
     public function __construct(private readonly LearningPolicy $policy) {}

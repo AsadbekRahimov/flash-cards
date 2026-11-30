@@ -16,6 +16,7 @@ use App\Domain\Game\Services\GameAccess;
 use App\Domain\Practice\Services\PracticeAccess;
 use App\Domain\Telegram\Support\TwaScreen;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The parts of a bot message that sells Pro to a learner after (or at the end of) the welcome trial (docs/34 §2б.4, §2д): the reminder
@@ -29,6 +30,7 @@ use App\Models\Learner;
  *  - the buttons: the buy rows of `/pro` ({@see ProScreen::buyRows()}), "Invite friends" and - under the offers - "Do not send offers"
  *    (`bill1:offers_off`).
  */
+#[Scoped]
 final class ProPitch
 {
     /** How many lines of "what Pro gives" (docs/36 §4б: four - longer reads as a wall of text). */

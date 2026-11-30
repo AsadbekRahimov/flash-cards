@@ -20,6 +20,7 @@ use App\Models\Lesson;
 use App\Models\PracticeItem;
 use App\Models\User;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +48,7 @@ use Throwable;
  * without a user (artisan, seeders) calls {@see importAsSystem()}, which skips the policy and marks the audit row
  * `meta.actor = system`. The environment never decides who is allowed.
  */
+#[Scoped]
 final class PracticeImporter
 {
     public const MAX_BYTES = 2 * 1024 * 1024; // 2 MB

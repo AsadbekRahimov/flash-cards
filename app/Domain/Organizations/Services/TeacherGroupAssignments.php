@@ -6,6 +6,7 @@ namespace App\Domain\Organizations\Services;
 
 use App\Domain\Administration\Services\OrganizationGroupLinker;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  * {@see OrgGroupLinkService} (the owner who links a group teaches it) and the unlink of a group
  * ({@see OrganizationGroupLinker}). Call it inside a transaction.
  */
+#[Scoped]
 final class TeacherGroupAssignments
 {
     public function __construct(private readonly OrgRequestMemo $memo) {}

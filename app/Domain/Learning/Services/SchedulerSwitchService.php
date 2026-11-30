@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Learner;
 use App\Models\User;
 use App\Models\WordRepetition;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * Lock order: `learners` FOR UPDATE, then `word_repetitions` — the same order as CardPicker
  * (docs/06 §4.2); the review transaction never waits on `learners`, so no cycle is possible.
  */
+#[Scoped]
 final class SchedulerSwitchService
 {
     public const ACTION_CHANGED = 'learner.scheduler_changed';

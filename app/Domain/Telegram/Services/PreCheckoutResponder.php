@@ -8,6 +8,7 @@ use App\Domain\Billing\Providers\StarsPreCheckoutGuard;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -18,6 +19,7 @@ use Throwable;
  * Bot API call, never throws: an internal failure refuses the payment with a generic text, a
  * failed answer is logged (Telegram shows its own "try again" to the payer).
  */
+#[Scoped]
 final class PreCheckoutResponder
 {
     public function __construct(

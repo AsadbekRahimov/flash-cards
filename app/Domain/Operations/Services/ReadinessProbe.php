@@ -8,6 +8,7 @@ use App\Domain\Content\Services\Tts\ConfiguredSpeechSynthesizer;
 use App\Domain\Operations\DTO\ReadinessReport;
 use App\Domain\Operations\Support\PureCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Queue\QueueManager;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Log;
  * The report carries only "ok"/"degraded"/"fail" per check: exception messages,
  * hosts and versions are logged internally and never exposed to the caller.
  */
+#[Scoped]
 final class ReadinessProbe
 {
     public function __construct(

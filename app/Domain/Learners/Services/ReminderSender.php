@@ -25,6 +25,7 @@ use App\Jobs\SendLearnerReminderJob;
 use App\Models\Learner;
 use App\Models\NotificationLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -72,6 +73,7 @@ use Throwable;
  * No database transaction is opened here on purpose: `StreakService::current()` may
  * repair the `learners` projection with its own UPDATE (lock order, docs/12 §3.1).
  */
+#[Scoped]
 final class ReminderSender
 {
     /** `from=` of the button of a reminder (the Mini App opens the daily review on it, `TodayView`). */

@@ -184,6 +184,8 @@ it('gives no material to repeat outside the scope or with leeches off', function
         ->and($report->toRepeat($this->ownerA, $this->b, $this->gB, $lessonId))->toBe([]);
 
     config(['learning.leech.threshold' => 0]);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     expect(app(OrgHardWordsReport::class)->toRepeat($this->ownerA, $this->a, $this->g1, $lessonId))->toBe([]);
 });
 

@@ -16,6 +16,7 @@ use App\Domain\Telegram\Services\TelegramMessageRateLimiter;
 use App\Models\Cup;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Log;
  * success. A card that disappeared (an administrator deleted it) is posted anew at most once a day; a chat that became a supergroup
  * gets it anew at once (the old message ids are not in the new chat). A 403 means the bot is out: the group goes `disabled`.
  */
+#[Scoped]
 final class CupCards
 {
     public const KIND_PHOTO = 'photo';

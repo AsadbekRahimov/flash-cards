@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Cache;
  *
  * @phpstan-import-type OrgOverviewArray from OrgOverview
  */
+#[Scoped]
 final class OrgOverviewService
 {
     public const ACTIVITY_DAYS = 7;

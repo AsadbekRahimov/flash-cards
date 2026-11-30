@@ -8,6 +8,7 @@ use App\Domain\Learning\Services\TrainingFlowService;
 use App\Domain\Operations\Support\PureCache;
 use App\Models\Word;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The authored memory hook of a word in the learner's language (`word_translations.hook`, docs/25 §3.4, docs/06 §12.3).
@@ -18,6 +19,7 @@ use App\Models\WordTranslation;
  * hook (a new word, a failed one, a leech — {@see TrainingFlowService}), so the usual review
  * costs nothing here. Dropped by {@see forget()} from the WordTranslation observer after every save or delete of a row.
  */
+#[Scoped]
 final class WordHookResolver
 {
     private const CACHE_PREFIX = 'word:hook:v1:';

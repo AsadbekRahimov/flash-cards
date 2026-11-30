@@ -6,6 +6,7 @@ namespace App\Domain\Game\Services\Tasks;
 
 use App\Domain\Game\Enums\TaskKind;
 use App\Domain\Practice\DTO\SnapshotElement;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
 
@@ -14,6 +15,7 @@ use LogicException;
  * practice to {@see PracticeTaskAdapter}. A handler is made by the container, so a test puts its own in place with
  * `app()->instance(WordTaskHandler::class, $fake)`. The registry holds only the container (no loop of constructors).
  */
+#[Scoped]
 final class TaskRegistry
 {
     public function __construct(private readonly Container $container) {}

@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\ProductEvent;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  * served while the next reader recomputes it after the response - opening the dashboard never waits for
  * `product_events` / `subscriptions` except when nothing is cached at all.
  */
+#[Scoped]
 final class PlatformStatsService
 {
     /** Seconds an entry is fresh; it is served stale for four times as long while it is recomputed ({@see WidgetCache}). */

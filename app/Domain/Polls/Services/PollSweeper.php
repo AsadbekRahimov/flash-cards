@@ -8,6 +8,7 @@ use App\Domain\Polls\Enums\PollStatus;
 use App\Jobs\SendPollBatchJob;
 use App\Models\Poll;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  *     the stop) → `skipped`.
  *  6. `sending → sent` where nothing is left.
  */
+#[Scoped]
 final class PollSweeper
 {
     public const FILL_GRACE_MINUTES = 10;

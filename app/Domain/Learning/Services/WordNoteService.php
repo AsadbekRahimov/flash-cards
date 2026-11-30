@@ -7,6 +7,7 @@ namespace App\Domain\Learning\Services;
 use App\Domain\Learning\Support\LadderPolicy;
 use App\Models\Learner;
 use App\Models\WordRepetition;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * learner has never been served (`null`: the controller answers 404 `card_not_started`). The note rides in the repetition
  * row, so the card reads it with no extra statement.
  */
+#[Scoped]
 final class WordNoteService
 {
     public function __construct(private readonly LadderPolicy $policy) {}

@@ -8,6 +8,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
  * (`OrganizationAdminService`). Audited as `organization.settings_updated` with the changed keys
  * (old / new for `name`, so a rename is traceable in support).
  */
+#[Scoped]
 final class OrganizationSettingsService
 {
     public const AUDIT_UPDATED = 'organization.settings_updated';

@@ -396,3 +396,18 @@ export function burstRosterProblem(size, seedShare, rate, opens, classShare) {
     + `at ${rate} opens/s with CLASS_SHARE=${classShare} the burst needs ${needClass} and ${needSolo} so that nobody opens twice within `
     + `${BURST_REOPEN_GAP_SECONDS} s: run \`make load-tokens TARGET_VUS=${enough}\` and \`make load-seed\`${advice}.`;
 }
+
+/**
+ * The pair of a round of pairs to answer (`element.left` / `element.right` cards, `element.matched` the pairs `[left_id, right_id]` done so far):
+ * the first left card not matched yet and a right card nobody took yet - the server refuses a used one with 409 `pair_already_matched`.
+ * With no free right card left, any one (the old behaviour). `random` is injectable for tests.
+ */
+export function choosePair(left, right, matched, random = Math.random) {
+  const pairs = matched || [];
+  const doneLeft = new Set(pairs.map((m) => m[0]));
+  const doneRight = new Set(pairs.map((m) => m[1]));
+  const leftCard = left.find((card) => !doneLeft.has(card.id)) || left[0];
+  const free = right.filter((card) => !doneRight.has(card.id));
+  const pool = free.length > 0 ? free : right;
+  return { left_id: leftCard.id, right_id: pool[Math.floor(random() * pool.length)].id };
+}

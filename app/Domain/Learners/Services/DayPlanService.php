@@ -16,6 +16,7 @@ use App\Models\Course;
 use App\Models\Learner;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ use Illuminate\Support\Facades\DB;
  *   - the course of the lesson (its slug - where the review and the game open; the lesson of today may be of another course than the
  *     active one: an assignment of a center, a course switched afterwards) rides as a third scalar (`plan_course`), no statement.
  */
+#[Scoped]
 final class DayPlanService
 {
     public function __construct(

@@ -14,6 +14,7 @@ use App\Models\AuditLog;
 use App\Models\Poll;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -45,6 +46,7 @@ use Illuminate\Support\Str;
  * first statement to its commit ({@see PollVoteService}), and the close takes it `FOR UPDATE`: the close waits for the taps in
  * flight, the taps after it see `closed` - so the snapshot has exactly the votes of the table (and of the CSV).
  */
+#[Scoped]
 final class PollLauncher
 {
     public const AUDIT_LAUNCHED = 'poll.launched';

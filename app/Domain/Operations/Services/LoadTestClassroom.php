@@ -11,6 +11,7 @@ use App\Domain\Organizations\Enums\MemberStatus;
 use App\Domain\Organizations\Enums\SeatState;
 use App\Domain\Organizations\Services\AssignmentService;
 use App\Domain\Organizations\Services\OrgOverviewService;
+use App\Domain\Practice\Services\PracticeAvailabilityCache;
 use App\Models\Assignment;
 use App\Models\Course;
 use App\Models\Lesson;
@@ -89,6 +90,7 @@ final class LoadTestClassroom
     public function __construct(
         private readonly EntitlementResolver $entitlements,
         private readonly AssignmentService $assignments,
+        private readonly PracticeAvailabilityCache $practiceAvailability,
     ) {}
 
     /** Whether the learner at token index `$index` (0-based: learner N has index N - 1) is a class member at `$share`. */
@@ -219,6 +221,12 @@ final class LoadTestClassroom
 
         // What the domain services would have dropped, once the rows are visible.
         $this->entitlements->forgetMany(array_keys($this->changedLearners));
+        if ($this->progressChanged) {
+            // Rows of `word_repetitions` came and went: the practice hub's report of these learners is another one.
+            foreach ($memberIds as $memberId) {
+                $this->practiceAvailability->bump($memberId);
+            }
+        }
         foreach (array_keys($this->touchedCenters) as $centerId) {
             OrgOverviewService::forget($centerId);
         }

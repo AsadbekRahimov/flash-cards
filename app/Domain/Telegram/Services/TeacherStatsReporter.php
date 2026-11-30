@@ -10,8 +10,10 @@ use App\Models\ExamSession;
 use App\Models\GroupMember;
 use App\Models\TrainingReview;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
+#[Scoped]
 final class TeacherStatsReporter
 {
     public function __construct(

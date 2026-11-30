@@ -7,6 +7,7 @@ namespace App\Domain\Learning\Services;
 use App\Models\ExamAnswer;
 use App\Models\ExamResult;
 use App\Models\ExamSession;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Idempotent: wipes any pre-existing results for the session and rebuilds, under a row lock on the session.
  */
+#[Scoped]
 final class LeaderboardBuilder
 {
     public function __construct(private readonly LearningCache $cache) {}

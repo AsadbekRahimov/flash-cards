@@ -14,11 +14,13 @@ use App\Domain\Learning\Services\LearnerStatsService;
 use App\Models\GameRun;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The events of a run (docs/18 §12.8), shared by {@see RunService} (a run closed `expired` / `abandoned`) and {@see RunFinisher} (a run
  * played to its end). Called after the commit, never inside; the recorder itself swallows and logs a failed insert.
  */
+#[Scoped]
 final class RunEventRecorder
 {
     public function __construct(

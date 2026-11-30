@@ -10,6 +10,7 @@ use App\Domain\Learning\Enums\ExerciseType;
 use App\Models\TrainingSession;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * ≤ 10 words by `training_reviews_learner_word_idx (learner_id, word_id, id)`, the word by its key), and only for the finish of a round of
  * hard words. The translation comes from {@see WordTranslationResolver} - warm: the cards of the round were served in the same locale.
  */
+#[Scoped]
 final class CorrectedMistakeFinder
 {
     public function __construct(

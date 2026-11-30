@@ -7,6 +7,7 @@ namespace App\Domain\Practice\Services\Grading;
 use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Exceptions\PracticeException;
 use App\Domain\Practice\Support\PracticeTextNormalizer;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The rules of the texts of "Build the sentence" (docs/16 §5.3), in one place.
@@ -24,6 +25,7 @@ use App\Domain\Practice\Support\PracticeTextNormalizer;
  * 422 `invalid_answer_shape` (a missing or a repeated fragment, not a list of ids) or `unknown_element_id` (an id that is no fragment
  * of the task); the learner can still answer.
  */
+#[Scoped]
 final class SentenceGrader
 {
     /** The marks that end a sentence: no second full stop is put after one of them (a closing quote or bracket may follow). */

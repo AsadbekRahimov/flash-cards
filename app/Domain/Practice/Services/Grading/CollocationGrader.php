@@ -7,6 +7,7 @@ namespace App\Domain\Practice\Services\Grading;
 use App\Domain\Practice\DTO\GradeResult;
 use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Exceptions\PracticeException;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Grades the answer to a "pick the collocation" element (docs/16 §5.4). A pure function of the ids of the snapshot and the
@@ -22,6 +23,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
  * (docs/15 §3.5); a solo session ignores `points`. The explanation (the whole phrase, the translation) is the mode's: the
  * grader judges and says what to store as the answer.
  */
+#[Scoped]
 final class CollocationGrader
 {
     /**

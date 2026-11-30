@@ -19,6 +19,7 @@ use App\Models\GameCityProgress;
 use App\Models\Learner;
 use App\Models\Stage;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -34,6 +35,7 @@ use Throwable;
  * - the photo is only the HTTPS address of our own card ({@see AchievementCardRenderer::publicUrl()}); without one (the disk is not
  *   public, APP_URL is not https, the card could not be drawn) the result is an `article` with the same text and button.
  */
+#[Scoped]
 final class ShareMessageBuilder
 {
     /** Subjects are `[a-z0-9_]`: achievement keys and stage ids; anything else is "not found", never a query. `\z`, not `$`: no trailing newline. */

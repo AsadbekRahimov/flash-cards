@@ -20,6 +20,7 @@ use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use App\Models\PracticeItemVersion;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 
@@ -36,6 +37,7 @@ use LogicException;
  * (the text with the canonical form in the blank), translation / explanation per locale of the LocaleSet. `project()` shows `id`, `kind`,
  * `text` and `base` - never a right form.
  */
+#[Scoped]
 final class WordFormMode implements PracticeModeHandler
 {
     /** The blank of the sentence: a task has exactly one. */

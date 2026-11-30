@@ -12,6 +12,7 @@ use App\Models\PromoCode;
 use App\Models\PromoRedemption;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +35,7 @@ use Illuminate\Support\Str;
  * subject row on, so no cycle is possible.
  * `promo_redemptions (promo_code_id, learner_id)` unique is the backstop.
  */
+#[Scoped]
 final class PromoCodeService
 {
     public const CODE_LENGTH = 10;

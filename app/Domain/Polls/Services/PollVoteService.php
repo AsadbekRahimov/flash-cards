@@ -8,6 +8,7 @@ use App\Domain\Polls\DTO\PollTapResult;
 use App\Domain\Polls\Enums\PollStatus;
 use App\Domain\Polls\Enums\PollTapStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  *  - `answered_at` is the first answer, `poll_votes.created_at` the current one. Nothing goes to the learning statistics, points or
  *    streak; the event `poll.answered` is O7's (from `Voted` + `changed`).
  */
+#[Scoped]
 final class PollVoteService
 {
     private const TOKEN = '~^[A-Za-z0-9]{12}$~D';

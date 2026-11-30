@@ -6,6 +6,7 @@ namespace App\Domain\Telegram\Support;
 
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Log;
  * stop the real work of the handler — it is logged (the error code only, no ids or text) and
  * dropped.
  */
+#[Scoped]
 final class CallbackAcknowledger
 {
     public function __construct(private readonly TelegramClient $telegram) {}

@@ -23,6 +23,7 @@ use App\Models\Learner;
 use App\Models\Word;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -39,6 +40,7 @@ use LogicException;
  *
  * {@see state()} is the single reading of the day for the map and for `/today`.
  */
+#[Scoped]
 final class DailyCaravanService
 {
     public function __construct(

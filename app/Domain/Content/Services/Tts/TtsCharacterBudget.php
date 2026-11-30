@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services\Tts;
 
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Never call {@see reserve()} inside a transaction of someone else: a rollback would give back characters the service has
  * already counted.
  */
+#[Scoped]
 final class TtsCharacterBudget
 {
     public const TABLE = 'tts_usage_months';

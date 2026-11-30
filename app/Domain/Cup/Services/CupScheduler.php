@@ -6,6 +6,7 @@ namespace App\Domain\Cup\Services;
 
 use App\Domain\Cup\Enums\CupStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -26,6 +27,7 @@ use Throwable;
  * indexes of the open rows only, so the cost does not grow with the history. A failure of one cup is reported and the batch goes on.
  * Two schedulers at once (or a manual run next to the scheduled one) are safe: each transition re-checks under the lock.
  */
+#[Scoped]
 final class CupScheduler
 {
     public function __construct(

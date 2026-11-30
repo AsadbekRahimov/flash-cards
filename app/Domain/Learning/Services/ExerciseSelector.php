@@ -13,6 +13,7 @@ use App\Domain\Learning\Support\LadderPolicy;
 use App\Models\TrainingSession;
 use App\Models\Word;
 use App\Models\WordRepetition;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Picks the exercise a card is served with (docs/13 §2.5, docs/06 §4.3, §12.1, §13.1).
@@ -55,6 +56,7 @@ use App\Models\WordRepetition;
  * With the ladder off the previous rules apply: flash below two passes, the Pro typed exercise on every third pass,
  * else crc32("{repetitions}:{word_id}") over flash / reverse / audio — the meaning exercise takes no part in them.
  */
+#[Scoped]
 final class ExerciseSelector
 {
     public const MIN_REPETITIONS = 2;

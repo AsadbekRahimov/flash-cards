@@ -365,3 +365,29 @@ it('writes no class in production', function (): void {
         ->and(TelegramGroup::query()->withoutGlobalScopes()->count())->toBe(0)
         ->and(WordRepetition::query()->count())->toBe(0);
 });
+
+it('flushes the cards in small portions with the same result, and a repeat duplicates nothing', function (): void {
+    loadScenarioCourse(8);
+    $this->artisan('load:tokens', ['--count' => 3, '--output' => '-'])->assertSuccessful();
+
+    // 3 rows per upsert: a learner's 8 cards span several portions, and a portion spans two learners.
+    $seeder = new LoadScenarioSeeder;
+    $seeder->upsertRows = 3;
+    $seeder->setContainer(app());
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $seeder();
+    $upserts = array_filter(DB::getQueryLog(), fn (array $q): bool => str_starts_with((string) $q['query'], 'insert into "word_repetitions"'));
+    DB::disableQueryLog();
+
+    expect($upserts)->toHaveCount(8) // ceil(3 * 8 / 3)
+        ->and(WordRepetition::query()->count())->toBe(3 * 8)
+        ->and(WordRepetition::query()->where('state', 'review')->where('next_review_at', '<=', now())->count())->toBe(3 * 8);
+
+    $first = Learner::query()->orderBy('telegram_user_id')->firstOrFail();
+    expect(WordRepetition::query()->where('learner_id', $first->id)->pluck('repetitions')->sort()->values()->all())->toBe([2, 2, 3, 3, 4, 5, 6, 7]);
+
+    $seeder();
+    expect(WordRepetition::query()->count())->toBe(3 * 8);
+});

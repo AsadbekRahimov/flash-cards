@@ -14,11 +14,13 @@ use App\Models\ExamQuestionAttempt;
 use App\Models\ExamResult;
 use App\Models\ExamSession;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Orchestrates the TWA exam screens on top of the personalizer / answer /
  * leaderboard services. Holds no scoring or ordering rules of its own.
  */
+#[Scoped]
 final class ExamFlowService
 {
     private const LEADERBOARD_TOP = 10;

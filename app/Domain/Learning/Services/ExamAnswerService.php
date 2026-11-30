@@ -11,10 +11,12 @@ use App\Models\ExamSession;
 use App\Models\Learner;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
+#[Scoped]
 final class ExamAnswerService
 {
     private const MAX_POINTS_PER_QUESTION = 20;

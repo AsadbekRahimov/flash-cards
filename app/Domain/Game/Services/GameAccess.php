@@ -11,6 +11,7 @@ use App\Domain\Game\DTO\GameLimitState;
 use App\Domain\Game\Exceptions\GameException;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The gate of the game "Caravan" (docs/18 §12.7.4): the flag of `config/game.php` and the pilot. There is no tariff mode - the free
@@ -26,6 +27,7 @@ use Carbon\CarbonImmutable;
  *
  * @phpstan-import-type LimitsBlock from GameLimitState
  */
+#[Scoped]
 final class GameAccess
 {
     public function __construct(private readonly GameLimits $limits) {}

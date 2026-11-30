@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Learning\Services;
 
 use App\Models\ExamSession;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  * class got wrong. Aggregates only - one GROUP BY / join per call, never a query per learner or per word. The ranking itself is
  * {@see LeaderboardBuilder}'s: this reads its `exam_results`.
  */
+#[Scoped]
 final class ExamReportService
 {
     /**

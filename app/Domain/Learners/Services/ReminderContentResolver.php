@@ -10,6 +10,7 @@ use App\Domain\Learning\Services\LearnerStatsService;
 use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Decides what a personal reminder says at the moment it is sent (docs/12 §7.5).
@@ -37,6 +38,7 @@ use Carbon\CarbonImmutable;
  * `learners` projection with its own UPDATE (lock order, docs/12 §3.1). Besides the
  * existing reads it costs one `max(date)` query (none when the learner studied today).
  */
+#[Scoped]
 final class ReminderContentResolver
 {
     public function __construct(

@@ -11,6 +11,7 @@ use App\Domain\Practice\Exceptions\BattleException;
 use App\Models\Battle;
 use App\Models\Friendship;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Who a learner may battle (docs/16 §8.2, §12): the other side of one of their OWN friendships, accepted, not blocked.
@@ -19,6 +20,7 @@ use App\Models\Learner;
  *   friendship_not_found  404  not the learner's pair, or the friend is gone / blocked (a stranger's id looks the same)
  *   not_friends           403  the pair exists but is not an accepted friendship (pending, blocked by the learner)
  */
+#[Scoped]
 final class BattleFriends
 {
     public function __construct(private readonly FriendshipService $friendships) {}

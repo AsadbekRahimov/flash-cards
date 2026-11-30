@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Telegram\Services;
 
 use App\Domain\Site\Services\SiteLinks;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The support contact (`BILLING_SUPPORT_CONTACT`, see {@see SiteLinks::supportContact()}) as a line of a bot message.
  * Empty when no contact is configured: a message never points to a contact that does not exist.
  */
+#[Scoped]
 final class BotSupportContact
 {
     public function __construct(private readonly SiteLinks $links) {}

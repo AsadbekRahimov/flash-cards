@@ -20,6 +20,7 @@ use App\Models\CupDuel;
 use App\Models\CupParticipant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 
 /**
@@ -34,6 +35,7 @@ use Illuminate\Database\Query\Builder;
  * asks Telegram about the one who acts (challenge, accept) and decides the rest; its reasons are told to the participant.
  * The switch of the duels (`CUP_DUELS`, the battles, the practice) is answered before the door: `EnsureCupDuels`.
  */
+#[Scoped]
 final class CupDuelMiniApp
 {
     public function __construct(

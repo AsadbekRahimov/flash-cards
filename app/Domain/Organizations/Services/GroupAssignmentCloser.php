@@ -6,6 +6,7 @@ namespace App\Domain\Organizations\Services;
 
 use App\Models\Assignment;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Closes the active assignments a center set for a group that no longer belongs to it
@@ -15,6 +16,7 @@ use Carbon\CarbonImmutable;
  * it was (docs/13 "Реализация 2B.8"). The queries of OrgTenantScope / AssignmentService
  * additionally require the group to still belong to the assignment's center.
  */
+#[Scoped]
 final class GroupAssignmentCloser
 {
     public const REASON = 'group_unlinked';

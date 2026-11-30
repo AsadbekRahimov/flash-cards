@@ -12,6 +12,7 @@ use App\Domain\Learning\Services\SchedulerResolver;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Log;
  * contact hands it to {@see ProTrialService::offer()}, which grants the trial (once per Telegram account) and
  * removes the marker. Nothing of it can fail the registration.
  */
+#[Scoped]
 final class LearnerRegistrar
 {
     /** Telegram always sends the whole `User` (optional fields are simply absent): an absent key means "no value". */

@@ -12,6 +12,7 @@ use App\Domain\Learners\Services\ReminderSender;
 use App\Domain\Learning\Enums\ExerciseType;
 use App\Domain\Telegram\Support\ReminderQuizCallback;
 use App\Domain\Telegram\Support\TwaScreen;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The texts and keyboards of the reminder question (docs/04 B.5a, docs/12 §7.5); formatting only, no I/O.
@@ -21,6 +22,7 @@ use App\Domain\Telegram\Support\TwaScreen;
  * {@see ReminderQuiz::BUTTON_WIDTH} characters, the verdict says the full text. The `/settings` footer stays in every
  * message — it is how the learner switches the reminders off instead of blocking the bot.
  */
+#[Scoped]
 final class ReminderQuizMessenger
 {
     /** `from=` of the app button after the answer; the one of the question (and of the plain reminder) is {@see ReminderSender::FROM}. */

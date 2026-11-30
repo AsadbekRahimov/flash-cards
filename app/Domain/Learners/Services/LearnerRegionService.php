@@ -13,6 +13,7 @@ use App\Domain\Learners\Exceptions\RegionRevertUnavailableException;
 use App\Domain\Learners\Support\Regions;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -38,6 +39,7 @@ use Throwable;
  * "Not now" on the card of the Rating tab hides the card for `regions.prompt_snooze_days` days
  * (`meta.region_prompt_dismissed_at`, {@see dismissPrompt()}, {@see promptVisible()}).
  */
+#[Scoped]
 final class LearnerRegionService
 {
     public const VIA_ONBOARDING = 'onboarding';

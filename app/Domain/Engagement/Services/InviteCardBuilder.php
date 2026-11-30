@@ -6,6 +6,7 @@ namespace App\Domain\Engagement\Services;
 
 use App\Domain\Billing\Services\ProTrialService;
 use App\Domain\Engagement\DTO\CardSpec;
+use Illuminate\Container\Attributes\Scoped;
 use RuntimeException;
 
 /**
@@ -14,6 +15,7 @@ use RuntimeException;
  * in Telegram" and the length of the welcome trial (`BILLING_TRIAL_DAYS`; without a trial, a line about the product). No personal
  * data: one card per language and trial length, shared by every learner.
  */
+#[Scoped]
 final class InviteCardBuilder
 {
     public const KEY = 'invite';

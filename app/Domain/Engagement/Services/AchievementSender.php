@@ -13,6 +13,7 @@ use App\Jobs\SendAchievementJob;
 use App\Models\Achievement;
 use App\Models\Learner;
 use App\Models\NotificationLog;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -29,6 +30,7 @@ use Throwable;
  * is retried; a 403 deletes the row, closes the DMs of the learner and ends the job. A definite refusal (429, another 4xx) deletes
  * the row and rethrows, so the retry sends; a timeout / 5xx keeps it (docs/34 §4в п. 8).
  */
+#[Scoped]
 final class AchievementSender
 {
     public const NOTIFICATION_TYPE = 'achievement';

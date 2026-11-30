@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services;
 
 use App\Domain\Operations\Support\PureCache;
 use App\Models\Course;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * Dropped by {@see forget()} after whatever changes words, lessons, modules or a course (`LearningCache::forgetLessonId()`,
  * `CourseCatalogService::forgetCourseTree()`, the removal of a course); the TTL bounds what a lost `forget` leaves behind.
  */
+#[Scoped]
 final class PlatformDistractorPool
 {
     /** The candidates a reader gets: the size of a layer of `ExercisePromptBuilder` and of `game.run.distractor_pool`. */

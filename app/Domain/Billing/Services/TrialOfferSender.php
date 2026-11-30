@@ -22,6 +22,7 @@ use App\Models\Learner;
 use App\Models\NotificationLog;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
@@ -50,6 +51,7 @@ use Illuminate\Support\Facades\Log;
  *  6. a 403 removes the marker and marks the DM unreachable; any other definite refusal (a 429 included) removes it and is rethrown;
  *     a timeout / 5xx keeps it (docs/34 §4в п. 8: better missed than sent twice).
  */
+#[Scoped]
 final class TrialOfferSender
 {
     public const NOTIFICATION_TYPE = 'trial_offer';

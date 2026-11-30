@@ -105,6 +105,7 @@
 | `Content/Services/Tts/DeepgramSpeechSynthesizer` | `tts:deepgram:v1:halt` — `{code}` после `tts_auth_failed` / `tts_forbidden` / `tts_payment_required`: задачи озвучки падают сразу, не вызывая Deepgram | 600 с (`HALT_SECONDS`) | **защита** (стоп-кран внешнего API); сброс — `clearHalt()` (команда `audio:sample`), иначе TTL |
 | `Telegram/Services/TelegramMessageRateLimiter` — уступка массовой рассылки (docs/35 O3) | `telegram:outbound:contended` — `1`, ставится, когда `reserveGlobal()` отказал обычному отправителю; пока ключ жив, `reserveGlobalBelow()` (рассылка опроса) слотов не даёт. Рядом тот же счётчик секунды `telegram:outbound:global:{сек}` (docs/13 §9): рассылка берёт слот, только пока в нём меньше `POLLS_SEND_PER_SECOND` | 2 с (`CONTENDED_SECONDS`) | `redis` (невытесняемое), **маркер, не кэш**; потеря — рассылка на ≤ 2 с раньше вернётся к своей доле, только и всего. Без версии: одно значение-флаг |
 | `Content/Services/PlatformDistractorPool` (аудит SQL, docs/38 «Дополнение: варианты ответа») | `content:platform-distractors:v1:{words\|phrases}` — общий для всех учеников пул отвлекающих вариантов платформы: массив строк `{id, lesson_id, course_id, word, translation, audio_path, example, part_of_speech}` по возрастанию id — начало первых 8 опубликованных публичных курсов платформы рода (слова / фразы), около 80 строк и 25–40 КБ на запись. Читают третий слой карточки (`ExercisePromptBuilder`) и публичный ярус забега (`RunSnapshotBuilder`), оба — только при нехватке ближних вариантов | `lru`, 600 с | кэш; сброс обоих ключей (`PlatformDistractorPool::forget()`, один `DEL`): `LearningCache::forgetLessonId` (слова урока — той же командой, что кэш урока), `CourseCatalogService::forgetCourseTree` (модули, уроки, статус / видимость / владелец / `exam_tag` курса, пересчёт слов), удаление курса (`CourseTreeObserver`). Правка колоды ученика тоже сбрасывает (её слов в пуле нет; пул наполняется одним запросом ≈ 2 мс). Решений по нему не принимается: оценка ответа пул не читает. Тест `PlatformDistractorPoolTest`: «записал → старое не отдаётся», формат и TTL записи, чужие колоды не попадают |
+| `Practice/Services/PracticeAvailabilityCache` (аудит CPU хаба практики, 30.11.2026) | `practice:avail:v1:{ученик}:{курс}:{урок\|0}:{locale}:n{версия ученика}:c{версия курса}` — отчёт `PracticeMaterialService::availability()` для показа хаба: `{режим: {is_available, available, required, reason}}` (`ModeAvailability::toStoredArray()`; запись другой формы не читается, считается заново); версия ученика — `practice:avail:ver:{ученик}` (невытесняемое хранилище, без TTL; число читается с приведением, п. 11), версия курса — `catalog:course:ver:{курс}` (та же, что у дерева и `NewWordFrontier`); обе читаются одним `many` **до** расчёта | 600 с | кэш с версией; решение не принимается: запуск сессии и батла считает материал по БД сам (п. 9), устаревший хаб может показать «доступно» режиму, который ответит 422, или наоборот, не дольше TTL. Версия ученика поднимается `DB::afterCommit` после появления строки `word_repetitions` (`CardPicker`, выдача нового слова; `LoadTestClassroom`, `LoadScenarioSeeder`) — единственное, что отчёт читает у ученика (`introducedQuery`, `stock()`: наличие строки в любом состоянии; чтение `state = 'review'` — только в сборке сессии, `learnedCourseWordsOutsideLesson`); оценка ответа версию не трогает. Публикация задания, готовность аудио, перевод — без сброса, только TTL. Замер: тест `PracticeAvailabilityCacheTest` — 9 → 6 запросов хаба (слова, задания и версии заданий уходят; на холодных переводах ещё один), на проде ≈ 26–30 мс CPU хаба |
 
 **Кэш** можно потерять без вреда: значение пересчитается. **Маркеры, блокировки, счётчики и защита** терять нельзя: при вытеснении появятся дубли ЛС, сброс лимитов, повтор TOTP-кода.
 
@@ -133,6 +134,8 @@
 | `OrgOverviewService` — ключ версии `org:{id}:overview:ver` (C3) | `redis` (невытесняемое) |
 | `CourseCatalogService` — значения `catalog:course:v2:*` (C4) | `lru` |
 | `NewWordFrontier` — значения `learning:frontier:v1:*` | `lru` |
+| `PracticeAvailabilityCache` — значения `practice:avail:v1:*` | `lru` |
+| `PracticeAvailabilityCache` — ключ версии ученика `practice:avail:ver:{ученик}` | `redis` (невытесняемое) |
 | `CourseCatalogService` — ключ версии `catalog:course:ver:{id}` (C4) | `redis` (невытесняемое) |
 | `MapService` — `game:friends:v2:{ученик}` (G2.1m) | `lru` |
 | `ShopService` — значения `game:shop:v1:*` (G2.5b) | `lru` |
@@ -168,7 +171,7 @@
 | `RateLimiter` (throttle-мидлвары, логин, TWA) | `redis` (`cache.limiter`) |
 | Сессии, очереди, `APP_MAINTENANCE_STORE` | `redis` |
 
-Чистых кэшей в `Practice` не оказалось: `PracticeAudioService` хранит маркер события, `PracticeMaterialService` и `Modes/*` в кэш не пишут.
+В `Practice` один кэш — `PracticeAvailabilityCache` (отчёт доступности для показа хаба); `PracticeAudioService` хранит маркер события, `PracticeMaterialService` и `Modes/*` в кэш не пишут.
 
 ## 3. Правила кэширования
 

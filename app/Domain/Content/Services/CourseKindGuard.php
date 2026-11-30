@@ -10,6 +10,7 @@ use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The kind of a course - of phrases (`exam_tag = phrases`) or of words - is the kind of its words (docs/35 §3.3 a, c): the importer
@@ -17,6 +18,7 @@ use App\Models\Word;
  * may therefore not be re-tagged across the line: its words would land in the pool of the other kind (a phrase among the options of a
  * word, a phrase course in the cup). A change within one kind (`general` → `ielts`) or of an empty course is free.
  */
+#[Scoped]
 final class CourseKindGuard
 {
     /**

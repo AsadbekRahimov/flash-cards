@@ -17,6 +17,7 @@ use App\Domain\Practice\Support\PracticeTextNormalizer;
 use App\Jobs\GeneratePracticeAudioJob;
 use App\Models\Learner;
 use App\Models\PracticeItemVersion;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -37,6 +38,7 @@ use Throwable;
  * answer 200 with its public address in JSON ({@see publicUrl()}, docs/26 §9.9) and the client plays that address in an
  * `<audio>` - no `fetch` to the bucket, no token sent there, no CORS on the bucket.
  */
+#[Scoped]
 final class PracticeAudioService
 {
     private const MIME = 'audio/mpeg';

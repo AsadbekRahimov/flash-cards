@@ -17,6 +17,7 @@ use App\Models\Cup;
 use App\Models\CupDuel;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\DB;
  * Plain text in the language of the cup, names as the bot may print them ({@see DisplayName::forChat()}), the length within Telegram's
  * limit in UTF-16 units ({@see TelegramText}). One statement: the names of the two participants.
  */
+#[Scoped]
 final class CupDuelRenderer
 {
     public function __construct(

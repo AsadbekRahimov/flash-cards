@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Game\Services\Class;
 
 use App\Models\ClassCaravan;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The text of the weekly summary of a class caravan for the group chat (docs/18 §12.11): the stars against the target, the runs, the
  * boss of the class, the top contributors. HTML parse mode; every name is escaped. The language is the group's (`LocaleResolver::forGroup`).
  */
+#[Scoped]
 final class ClassCaravanSummary
 {
     public const TOP = 5;

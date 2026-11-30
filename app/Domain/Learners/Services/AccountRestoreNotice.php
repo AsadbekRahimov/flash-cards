@@ -9,6 +9,7 @@ use App\Domain\Billing\Services\SubscriptionService;
 use App\Models\AuditLog;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -21,6 +22,7 @@ use stdClass;
  * that shows the notice takes it away ({@see consume}) - a short transaction under the row lock, so exactly one channel
  * gets `true`. Plain JSON keys, no database-specific operators.
  */
+#[Scoped]
 final class AccountRestoreNotice
 {
     public const KEY = 'restored_notice_at';

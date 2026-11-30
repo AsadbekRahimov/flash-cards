@@ -44,6 +44,8 @@ function abRollout(int $percent): void
 {
     config(['learning.fsrs.rollout_percent' => $percent]);
     app()->forgetInstance(FsrsParameters::class);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
 }
 
 function abAdmin(): User

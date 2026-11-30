@@ -11,6 +11,7 @@ use App\Domain\Practice\Support\EnglishLexicon;
 use App\Domain\Practice\Support\InflectionGuard;
 use App\Domain\Practice\Support\PracticeTextNormalizer;
 use App\Domain\Practice\Support\SpellingVariants;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Grades what the learner wrote against what was dictated (docs/16 §5.2): `correct`, `typo`, `wrong` or `skipped`.
@@ -37,6 +38,7 @@ use App\Domain\Practice\Support\SpellingVariants;
  * has as many tokens as that variant (`[{expected, got, ok}]`, else null). `translation` and `explanation` belong to the
  * element, not to the text: the mode puts them in.
  */
+#[Scoped]
 final class DictationGrader
 {
     /** The longest "your text" the review keeps. */

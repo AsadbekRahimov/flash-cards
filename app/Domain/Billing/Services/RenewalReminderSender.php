@@ -26,6 +26,7 @@ use App\Models\Organization;
 use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -57,6 +58,7 @@ use Throwable;
  * makes the queue retry. A failure for one recipient never blocks the others: the first exception is rethrown after all
  * were tried - except a 429, rethrown at once (the others would get it too; docs/34 §4в п. 8).
  */
+#[Scoped]
 final class RenewalReminderSender
 {
     public const NOTIFICATION_TYPE = 'renewal_reminder';

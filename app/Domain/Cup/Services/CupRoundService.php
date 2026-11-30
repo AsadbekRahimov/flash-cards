@@ -35,6 +35,7 @@ use App\Models\CupRoundAttempt;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use JsonException;
 use LogicException;
@@ -60,6 +61,7 @@ use LogicException;
  * → `cup_day_scores` (upsert). The row of the cup is never locked by an answer: the status is re-read under the lock of the
  * participant, which the finish takes after the cup.
  */
+#[Scoped]
 final class CupRoundService
 {
     public function __construct(

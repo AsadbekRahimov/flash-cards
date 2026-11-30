@@ -17,6 +17,7 @@ use App\Domain\Practice\Services\Modes\ReplaceableElements;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use LogicException;
 
 /**
@@ -27,6 +28,7 @@ use LogicException;
  * The seed is `random_bytes(32)`, used here and NOT stored: the layout is in the snapshot. A test passes its own
  * (`seed: str_repeat('a', 32)`) and gets the same layout every time.
  */
+#[Scoped]
 final class PracticeSnapshotBuilder
 {
     public function __construct(

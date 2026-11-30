@@ -9,6 +9,7 @@ use App\Models\PromoCode;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
  * Creation and editing of promo codes by an admin (Filament `PromoCodeResource`), both audited.
  * Redeeming is {@see PromoCodeService}. Who may do it is decided by `PromoCodePolicy` at the call site.
  */
+#[Scoped]
 final class PromoCodeAdminService
 {
     public const ACTION_CREATED = 'promo.created';

@@ -10,6 +10,7 @@ use App\Models\PaymentOrder;
 use App\Models\ProviderTransaction;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * authoritative check; `(provider, provider_transaction_id)` unique is the backstop and makes a
  * repeated call for the same provider id return the existing row unchanged (idempotent).
  */
+#[Scoped]
 final class ProviderTransactionService
 {
     /**

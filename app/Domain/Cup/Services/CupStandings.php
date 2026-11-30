@@ -9,6 +9,7 @@ use App\Domain\Cup\Enums\CupStatus;
 use App\Domain\Cup\Support\CupScoring;
 use App\Domain\Operations\Support\PureCache;
 use App\Models\Cup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -21,6 +22,7 @@ use Throwable;
  * of every write that changes it (points, a join, a name, leaving and returning, the finish). Shown, never decided by: no service
  * reads it to grant anything.
  */
+#[Scoped]
 final class CupStandings
 {
     private const PREFIX = 'cup:standings:v1:';

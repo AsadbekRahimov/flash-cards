@@ -38,6 +38,7 @@ use App\Models\LearnerDailyStats;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -55,6 +56,7 @@ use Illuminate\Support\Facades\DB;
  * inside a transaction that holds `training_sessions` / `word_repetitions` / `learner_daily_stats`
  * (it would add `learners` after them — the lock order docs/12 §3.1 forbids).
  */
+#[Scoped]
 final class TodayService
 {
     public function __construct(

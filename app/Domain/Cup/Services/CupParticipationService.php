@@ -18,6 +18,7 @@ use App\Models\CupParticipant;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\DB;
  * his old row back - the same scores; the days he missed stay empty. One who left the CUP himself ({@see leave()}) never comes back
  * into it: `withdrawn_at` - neither a join nor a fresh "member" of Telegram makes him `active` again.
  */
+#[Scoped]
 final class CupParticipationService
 {
     public const MAX_RENAMES = 3;

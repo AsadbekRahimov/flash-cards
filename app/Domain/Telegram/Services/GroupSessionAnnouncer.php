@@ -9,6 +9,7 @@ use App\Domain\Telegram\Exceptions\TelegramApiException;
 use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Domain\Telegram\Exceptions\TelegramRateLimitedException;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 
@@ -25,6 +26,7 @@ use Illuminate\Support\Sleep;
  * docs/34 §4в п. 2, 8: a 429 with `retry_after` <= 3 s is waited out and the button sent once more; a longer one (or a second 429)
  * withdraws the session WITHOUT the failure text (it would get the 429 too). A 403 withdraws it and turns the group `disabled`.
  */
+#[Scoped]
 final class GroupSessionAnnouncer
 {
     /** A 429 asking to wait this long at most is waited out in the request and the button is sent once more (docs/34 §4в п. 2). */

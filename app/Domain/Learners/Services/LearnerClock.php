@@ -8,6 +8,7 @@ use App\Domain\Learners\DTO\DayBounds;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 
 /**
@@ -31,6 +32,7 @@ use InvalidArgumentException;
  *  - per-day limits read `limitWindowUtc()`, not `dayBoundsUtc()`: a timezone change
  *    carries the running day over so that no zone-hopping can shorten it (docs/12 §5.3).
  */
+#[Scoped]
 final class LearnerClock
 {
     /** `learners.meta` key of the day carried across a timezone change (see {@see limitWindowUtc()}). */

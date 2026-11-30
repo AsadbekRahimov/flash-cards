@@ -19,6 +19,7 @@ use App\Models\Learner;
 use App\Models\PaymentOrder;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -31,6 +32,7 @@ use Throwable;
  * The money and lock-order rules stay in CheckoutService / SubscriptionService / PaymentApplier;
  * this class only orchestrates and translates provider outages into a domain error.
  */
+#[Scoped]
 final class LearnerBillingService
 {
     public function __construct(

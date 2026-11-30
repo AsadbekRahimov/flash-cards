@@ -12,6 +12,7 @@ use App\Domain\Practice\Services\PracticeAccess;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Support\TwaScreen;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Pro for 14 days is yours — free, until DATE. What Pro gives: • … Invite 3 friends and get 7 more days of Pro: /invite" (docs/13 §7.1
@@ -28,6 +29,7 @@ use App\Models\Learner;
  * "Start the first lesson", so this one has none; on `/start` of a learner who has finished it, "▶️ Start a lesson" (`withButton`). The referral numbers come from the config
  * (`referrals.milestones` / `milestone_days`); with no milestones configured the invitation is left out.
  */
+#[Scoped]
 final class TrialWelcomeMessenger
 {
     /** How many lines of "what Pro gives" (docs/36 §4б: four - longer reads as a wall of text in Telegram). */

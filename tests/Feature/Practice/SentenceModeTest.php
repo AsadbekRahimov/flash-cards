@@ -25,6 +25,7 @@ use App\Models\ProductEvent;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Practice\PracticeKit;
@@ -212,7 +213,11 @@ function smSnapshot(Course $course, Lesson $lesson, ?Learner $learner, LocaleSet
 
 it('is a card of the hub with the numbers of the tasks: no_items below the minimum, available from it', function (): void {
     [$learner, $course, $lesson, , $words] = smWorld(['mother', 'tea']);
-    $hub = fn () => $this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    $hub = function () use ($learner, $course, $lesson) {
+        Cache::flush(); // the test publishes tasks between the calls: the report of the hub is kept for 10 minutes
+
+        return $this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    };
 
     expect($hub())->toBe(['mode' => 'sentence', 'state' => 'not_enough', 'available' => 2, 'required' => 3, 'reason' => 'no_items', 'estimate_seconds' => 150]);
 
@@ -250,7 +255,11 @@ it('counts only the published tasks whose target words the learner has been intr
 it('says items_locked in the hub and in the 422 of the opening while the words of the tasks are not met, and no_items when learning would not be enough', function (): void {
     [$learner, $course, $lesson, , $words] = smWorld(['mother']);                       // one sentence to play
     $unseen = PracticeKit::words($lesson, 1)[0];
-    $hub = fn () => $this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    $hub = function () use ($learner, $course, $lesson) {
+        Cache::flush(); // the test publishes tasks between the calls: the report of the hub is kept for 10 minutes
+
+        return $this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes.2');
+    };
 
     smItem($lesson, [$words[0], $unseen], 'cat');                                       // 1 + 1 locked = 2 < 3
     expect($hub())->toMatchArray(['state' => 'not_enough', 'available' => 1, 'required' => 3, 'reason' => 'no_items']);

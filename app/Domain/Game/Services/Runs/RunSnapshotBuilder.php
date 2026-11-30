@@ -36,6 +36,7 @@ use App\Models\Lesson;
 use App\Models\PracticeItemVersion;
 use App\Models\Stage;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use LogicException;
@@ -56,6 +57,7 @@ use LogicException;
  * The seed is `random_bytes(32)`, used here and NOT stored (the layout is in the snapshot); a test passes its own and gets the same
  * composition every time.
  */
+#[Scoped]
 final class RunSnapshotBuilder
 {
     public function __construct(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Engagement\Services;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -17,6 +18,7 @@ use Throwable;
  * A renderer serving an old card at the moment this deletes it is not stopped by a lock: it checks the file again after moving its
  * time and draws the card anew when it is gone or empty ({@see AchievementCardRenderer::renderSpec()}).
  */
+#[Scoped]
 final class ShareCardPruner
 {
     public function __construct(private readonly AchievementCardRenderer $cards) {}

@@ -9,6 +9,7 @@ use App\Domain\Analytics\Enums\ProductEventName;
 use App\Models\Payment;
 use App\Models\PaymentOrder;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -51,6 +52,7 @@ use LogicException;
  * @phpstan-type TrialOffers array{steps: list<TrialOfferRow>, opted_out: int}
  * @phpstan-type FunnelReport array{generated_at: string, days: int, funnel: list<FunnelRow>, outside: list<OutsideRow>, placements: list<PlacementRow>, orders: list<OrderRow>, trial_offers: TrialOffers}
  */
+#[Scoped]
 final class BillingFunnelService
 {
     public const CACHE_WIDGET = 'billing_funnel';
