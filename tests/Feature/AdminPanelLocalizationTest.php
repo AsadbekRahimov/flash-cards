@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Domain\Billing\Enums\Plan;
 use App\Domain\Learners\Services\OnboardingService;
 use App\Filament\Pages\ImportLesson;
+use App\Filament\Resources\BroadcastResource;
 use App\Filament\Resources\ClassCaravanResource;
 use App\Filament\Resources\CourseResource;
 use App\Filament\Resources\CourseResource\Pages\ListCourses;
@@ -66,6 +67,7 @@ use App\Filament\Widgets\TopLearnersTableWidget;
 use App\Filament\Widgets\TotalLearnersWidget;
 use App\Filament\Widgets\WebhookErrorsWidget;
 use App\Filament\Widgets\WeeklyActivityWidget;
+use App\Models\Broadcast;
 use App\Models\ClassCaravan;
 use App\Models\Course;
 use App\Models\Cup;
@@ -202,6 +204,7 @@ function loc_records(User $admin): array
         GameRunResource::class => GameRun::factory()->create(),
         ClassCaravanResource::class => ClassCaravan::factory()->create(),
         PollResource::class => Poll::factory()->sending()->withOptions(2)->create(),
+        BroadcastResource::class => Broadcast::factory()->sending()->create(),
         CupResource::class => Cup::factory()->create(),
     ];
 }

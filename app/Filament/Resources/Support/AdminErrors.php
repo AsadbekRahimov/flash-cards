@@ -6,6 +6,8 @@ namespace App\Filament\Resources\Support;
 
 use App\Domain\Administration\Exceptions\OrganizationGroupLinkException;
 use App\Domain\Billing\Exceptions\BillingException;
+use App\Domain\Broadcasts\Exceptions\BroadcastEditException;
+use App\Domain\Broadcasts\Exceptions\BroadcastLaunchException;
 use App\Domain\Content\DTO\ImportIssue;
 use App\Domain\Content\Exceptions\CoursePublishException;
 use App\Domain\Organizations\Exceptions\OrganizationMembershipException;
@@ -41,7 +43,7 @@ final class AdminErrors
             // The text of a practice task is refused with the field it is in; the editor names the field by its caption.
             $e instanceof PracticeContentException => [$e->errorCode, self::practiceContext([...$e->context, 'field' => AdminLabels::value('practice_items.field_names', $e->field)])],
             $e instanceof PracticeItemStateException => [$e->errorCode, []],
-            $e instanceof PollLaunchException, $e instanceof PollEditException => [$e->reason, []],
+            $e instanceof PollLaunchException, $e instanceof PollEditException, $e instanceof BroadcastLaunchException, $e instanceof BroadcastEditException => [$e->reason, []],
             default => ['', []],
         };
 
