@@ -291,7 +291,7 @@ export const limitDetails = (
  * `server_now` is the fixed instant of `session()`; the store reads the time left from the two of them.
  */
 export function timedSession(deadlineIn: number | null = 60_000, score = 0, overrides: Partial<PracticeSession> = {}): PracticeSession {
-  const base = session({ mode: 'pairs_timed', progress: { done: 0, total: 10 }, ...overrides })
+  const base = session({ mode: 'pairs_timed', progress: { done: 0, total: 30 }, ...overrides })
   return {
     ...base,
     timed: {

@@ -12,13 +12,14 @@ use App\Models\TrainingSession;
  * written ({@see LessonReviewService}, always under `training_sessions FOR UPDATE`):
  *
  *   {
- *     "lesson_words": [41, 42, 43],     the set, fixed when the round was opened (study order: by the word's id)
+ *     "lesson_words": [41, 42, 43],     the set, fixed when the round was opened, in the random order it is shown in (the words are the first `max_words` of the study order)
  *     "tries":        [1, 2, 0],        serves answered, per position of the set
  *     "won":          [2, 1, 0],        0 - not answered right yet, 1 - answered right on a later serve, 2 - right on the first serve
  *     "answers": 3, "correct": 2,       every accepted answer and the right ones among them (the summary)
  *     "serve": {"pos": 2, "word_id": 43, "exercise": "meaning", "token": "…"} | null    the card on screen, until it is answered
  *   }
  *
+ * The order of `lesson_words` is the order of showing (`next()` takes the first position that is due): it is shuffled once, at opening.
  * Positions, not word ids, key the lists: a JSON object keyed by ids would come back as a list for some id sets.
  */
 final class LessonReviewState

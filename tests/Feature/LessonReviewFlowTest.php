@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Domain\Content\Services\CourseCatalogService;
 use App\Domain\Learning\Enums\ExerciseType;
+use App\Domain\Learning\Services\LessonReviewService;
 use App\Domain\Learning\Support\TrainingScope;
 use App\Domain\Twa\Services\JwtService;
 use App\Models\Course;
@@ -41,13 +43,13 @@ function lessonReviewHeaders(Learner $learner): array
 }
 
 /**
- * A Free learner on a course of two lessons of 5 words (1.1, 1.2) and an old lesson 0.1 learned days ago.
+ * A Free learner on a course of two lessons of `$perLesson` (5) words (1.1, 1.2) and an old lesson 0.1 learned days ago.
  *
  * @return array{learner: Learner, course: Course, lessons: array<string, Lesson>, words: array<string, array{active: list<int>, inactive: list<int>}>, headers: array<string, string>}
  */
-function lessonReviewWorld(): array
+function lessonReviewWorld(int $perLesson = 5): array
 {
-    ['course' => $course, 'lessons' => $lessons, 'words' => $words] = Fx::course([1 => [1 => 5, 2 => 5]]);
+    ['course' => $course, 'lessons' => $lessons, 'words' => $words] = Fx::course([1 => [1 => $perLesson, 2 => $perLesson]]);
     $learner = Learner::factory()->onboarded()->create(['timezone' => 'Asia/Tashkent', 'active_course_id' => $course->id, 'daily_goal' => 10, 'interface_locale' => 'ru']);
 
     return ['learner' => $learner, 'course' => $course, 'lessons' => $lessons, 'words' => $words, 'headers' => lessonReviewHeaders($learner)];
@@ -115,11 +117,13 @@ it('asks exactly the words of the lesson met today, objective exercises only, an
         ->json();
 
     $session = TrainingSession::query()->findOrFail($start['session_id']);
-    expect($session->meta['lesson_words'])->toBe($today)
+    // The set is the words met today; the order they are shown in is the one stored in `meta` (shuffled once, when the round opened).
+    $order = $session->meta['lesson_words'];
+    expect($order)->toEqualCanonicalizing($today)
         ->and($session->source)->toBe('plan');
 
     $served = lessonReviewPlay($this, $h, $start);
-    expect(array_map(fn (array $c): int => (int) $c['word_id'], $served))->toBe($today);
+    expect(array_map(fn (array $c): int => (int) $c['word_id'], $served))->toBe($order);
     foreach ($served as $card) {
         expect(CardAnswers::typeOf($card))->toBeIn([ExerciseType::Meaning, ExerciseType::Reverse])
             ->and($card['serve_token'])->toBeString()->not->toBe('');
@@ -173,8 +177,11 @@ it('brings a word answered wrong back after the others, at most three serves, an
         $card = $last['card'];
     }
 
-    // The first round in order, then the two failed ones, then $w2 a third time - and no more.
-    expect($served)->toBe([...$words['1.1']['active'], $w1, $w2, $w2])
+    // The first round in the stored order, then the two failed ones (in that order), then $w2 a third time - and no more.
+    $order = TrainingSession::query()->findOrFail($start['session_id'])->meta['lesson_words'];
+    $failed = array_values(array_filter($order, fn (int $id): bool => in_array($id, [$w1, $w2], true)));
+    expect($order)->toEqualCanonicalizing($words['1.1']['active'])
+        ->and($served)->toBe([...$order, ...$failed, $w2])
         ->and($last['done_reason'])->toBe('lesson_review_complete')
         ->and($last['progress'])->toBe(['done' => 4, 'total' => 5])
         ->and(TrainingSession::query()->findOrFail($start['session_id'])->completed_at)->not->toBeNull();
@@ -324,4 +331,43 @@ it('does not touch an unrelated learner row while a review is played (no write b
 
     expect(array_values(array_unique($writes)))->toBe(['training_sessions'])
         ->and(WordRepetition::query()->where('learner_id', $learner->id)->count())->toBe(5);
+});
+
+it('shows the words in a shuffled order, not the order of study: a permutation of the same set, fixed when the round opens', function (): void {
+    ['learner' => $learner, 'lessons' => $lessons, 'words' => $words, 'headers' => $h] = lessonReviewWorld(10);
+    lessonReviewPlayLesson($this, $h, $lessons['1.1']->id);
+    $studied = $words['1.1']['active'];
+    $service = app(LessonReviewService::class);
+    $lesson = app(CourseCatalogService::class)->lessonWithContext($lessons['1.1']->id);
+
+    $session = $service->open($learner, $lesson, 'self', null, str_repeat('a', 32));
+    $order = $session->meta['lesson_words'];
+
+    // Same words, another order (the seed is the test's own: the order is the same on every run).
+    expect($order)->toEqualCanonicalizing($studied)->and($order)->toHaveCount(10)->and($order)->not->toBe($studied);
+
+    // The order is stored: reopening the live round, and every card of the round, follow it.
+    $again = $service->open($learner, $lesson, 'self', null, str_repeat('b', 32));
+    expect($again->id)->toBe($session->id)->and($again->meta['lesson_words'])->toBe($order);
+
+    $start = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson_review', 'lesson_id' => $lessons['1.1']->id])->assertOk()->json();
+    expect($start['session_id'])->toBe($session->id);
+    $served = lessonReviewPlay($this, $h, $start);
+    expect(array_map(fn (array $c): int => (int) $c['word_id'], $served))->toBe($order);
+
+    // Another seed, another order of the very same set.
+    $session->update(['status' => 'closed', 'ended_at' => now(), 'done_reason' => 'expired']);
+    $other = $service->open($learner, $lesson, 'self', null, str_repeat('c', 32))->meta['lesson_words'];
+    expect($other)->toEqualCanonicalizing($studied)->and($other)->not->toBe($order);
+});
+
+it('takes the first words of the study order when more than max_words were met, and only shuffles them', function (): void {
+    ['lessons' => $lessons, 'words' => $words, 'learner' => $learner, 'headers' => $h] = lessonReviewWorld();
+    lessonReviewPlayLesson($this, $h, $lessons['1.1']->id);
+    $lesson = app(CourseCatalogService::class)->lessonWithContext($lessons['1.1']->id);
+    config(['learning.lesson_review.max_words' => 3]);
+
+    $order = app(LessonReviewService::class)->open($learner, $lesson, 'self', null, str_repeat('d', 32))->meta['lesson_words'];
+
+    expect($order)->toHaveCount(3)->and($order)->toEqualCanonicalizing(array_slice($words['1.1']['active'], 0, 3));
 });

@@ -153,7 +153,7 @@ it('opens a game without a clock and without a board: no deadline, score 0, no c
 
     $opened->assertJsonPath('mode', 'pairs_timed')
         ->assertJsonPath('timed', ['seconds' => 60, 'deadline_at' => null, 'started' => false, 'score' => 0, 'penalty_ms' => 2000])
-        ->assertJsonPath('progress', ['done' => 0, 'total' => 10])
+        ->assertJsonPath('progress', ['done' => 0, 'total' => 30])
         ->assertJsonPath('current', null);
     expect(array_intersect(pairsTimedKeys($opened->json()), [...PAIRS_TIMED_FORBIDDEN_KEYS, 'left', 'right', 'matched', 'round', 'rounds']))->toBe([]);
 
@@ -165,7 +165,7 @@ it('opens a game without a clock and without a board: no deadline, score 0, no c
 
     // After the start the board of the first round is there: four words against four cards, nothing that gives the pairs away.
     $started = pairsTimedStart($learner, (int) $opened->json('id'))->assertOk()
-        ->assertJsonPath('current.rounds', 10)
+        ->assertJsonPath('current.rounds', 30)
         ->assertJsonPath('current.round', 1);
     expect($started->json('current.left'))->toHaveCount(4)->and($started->json('current.right'))->toHaveCount(4)
         ->and(array_intersect(pairsTimedKeys($started->json()), PAIRS_TIMED_FORBIDDEN_KEYS))->toBe([]);
@@ -356,14 +356,27 @@ it('opens a new game over one whose clock ran out and was not closed yet, with t
         ->and(PracticeRecord::query()->sole()->best_score)->toBe(3);
 });
 
-it('completes the game when all ten rounds are matched before the clock, with the score of every pair', function (): void {
+it('does not end the game at 40 pairs while the clock runs: 30 rounds are laid out, more than a player gets through in a minute', function (): void {
     [$learner, $course, $session] = pairsTimedStarted();
 
     $session = pairsTimedRight($learner, $session, 40);
 
-    expect($session['status'])->toBe('finished')
-        ->and($session['summary'])->toMatchArray(['finish_reason' => 'completed', 'score' => 40, 'answered' => 10, 'total' => 10, 'is_record' => true, 'best_score' => 40, 'retry_available' => false])
+    expect($session['status'])->toBe('active')
         ->and($session['timed']['score'])->toBe(40)
+        ->and($session['progress'])->toBe(['done' => 10, 'total' => 30])
+        ->and($session['current']['round'])->toBe(11)
+        ->and($session['current']['rounds'])->toBe(30)
+        ->and(PracticeSession::query()->sole()->snapshot['elements'] ?? [])->toHaveCount(30);
+});
+
+it('completes the game when all thirty rounds are matched before the clock, with the score of every pair', function (): void {
+    [$learner, $course, $session] = pairsTimedStarted();
+
+    $session = pairsTimedRight($learner, $session, 120);
+
+    expect($session['status'])->toBe('finished')
+        ->and($session['summary'])->toMatchArray(['finish_reason' => 'completed', 'score' => 120, 'answered' => 30, 'total' => 30, 'is_record' => true, 'best_score' => 120, 'retry_available' => false])
+        ->and($session['timed']['score'])->toBe(120)
         ->and(PracticeSession::query()->sole())->finish_reason->toBe(FinishReason::Completed)
         ->and(ProductEvent::query()->where('name', 'practice.session_finished')->count())->toBe(1);
 });

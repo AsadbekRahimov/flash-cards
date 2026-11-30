@@ -19,7 +19,7 @@ use Tests\Support\Practice\PairsTimedKit;
 use Tests\Support\Practice\PracticeKit;
 
 /*
- * docs/16 §4.3a, §5.5a (B2): the board of "Pairs against the clock" - 10 rounds of 4 laid out from the words the learner has met, over
+ * docs/16 §4.3a, §5.5a (B2): the board of "Pairs against the clock" - 30 rounds of 4 laid out from the words the learner has met, over
  * and over when the words are few, never two words that clash in one round; the board of the usual pairs otherwise.
  */
 
@@ -33,7 +33,7 @@ beforeEach(function (): void {
 afterEach(fn () => CarbonImmutable::setTestNow());
 
 /** @return list<array<string, mixed>> the elements of the snapshot a seed gives */
-function pairsTimedBuild(Learner $learner, Course $course, Lesson $lesson, string $seed = 'seed-a', int $size = 10): array
+function pairsTimedBuild(Learner $learner, Course $course, Lesson $lesson, string $seed = 'seed-a', int $size = 30): array
 {
     return app(PracticeSnapshotBuilder::class)
         ->build(PracticeMode::PairsTimed, new MaterialScope($course, $lesson), $learner, LocaleSet::of('ru'), $size, false, $seed)
@@ -50,17 +50,17 @@ it('is the fifth mode, solo only, with the handler of its own', function (): voi
         ->and(app(ModeRegistry::class)->for(PracticeMode::PairsTimed))->toBeInstanceOf(PairsTimedMode::class);
 });
 
-it('lays 8 words out into 10 rounds of 4, the words coming back between the rounds and never twice in one', function (): void {
+it('lays 8 words out into 30 rounds of 4 (more than a game of a minute can use up), the words coming back between the rounds and never twice in one', function (): void {
     [$learner, $course, $lesson, $words] = PairsTimedKit::world(8);
 
     $elements = pairsTimedBuild($learner, $course, $lesson);
 
-    expect($elements)->toHaveCount(10);
+    expect($elements)->toHaveCount(30);
     foreach ($elements as $i => $element) {
         $ids = array_column($element['left'], 'word_id');
         expect($element['kind'])->toBe('pairs_round')
             ->and($element['round'])->toBe($i + 1)
-            ->and($element['rounds'])->toBe(10)
+            ->and($element['rounds'])->toBe(30)
             ->and($ids)->toHaveCount(4)
             ->and(array_unique($ids))->toHaveCount(4)
             ->and($element['right'])->toHaveCount(4)
@@ -70,7 +70,7 @@ it('lays 8 words out into 10 rounds of 4, the words coming back between the roun
 
     $all = array_merge(...array_map(fn (array $e): array => array_column($e['left'], 'word_id'), $elements));
     expect(array_unique($all))->toHaveCount(8)
-        ->and(array_count_values($all))->each->toBe(5); // 8 words x 5 rounds each = 40 places
+        ->and(array_count_values($all))->each->toBe(15); // 8 words x 15 rounds each = 120 places
 });
 
 it('never puts two words with the same translation into one round', function (): void {
@@ -94,12 +94,12 @@ it('gives the same layout for the same seed and another for another', function (
         ->and($layout('same'))->not->toBe($layout('other'));
 });
 
-it('uses every word once in the 10 rounds when there are 40 of them', function (): void {
+it('uses every word three times in the 30 rounds when there are 40 of them, once in each cycle of 10 rounds', function (): void {
     [$learner, $course, $lesson] = PairsTimedKit::world(40);
 
     $all = array_merge(...array_map(fn (array $e): array => array_column($e['left'], 'word_id'), pairsTimedBuild($learner, $course, $lesson)));
 
-    expect($all)->toHaveCount(40)->and(array_unique($all))->toHaveCount(40);
+    expect($all)->toHaveCount(120)->and(array_unique($all))->toHaveCount(40)->and(array_count_values($all))->each->toBe(3);
 });
 
 it('says no_words with the minimum of 8 when the learner has met fewer fit words, and counts a word without a translation out', function (): void {
@@ -127,7 +127,7 @@ it('says ambiguous when enough words are met but they cannot stand together in o
 
 it('knows no mistakes to list: a game against the clock is played again from the start', function (): void {
     [$learner, $course, $lesson] = PairsTimedKit::world(8);
-    $snapshot = app(PracticeSnapshotBuilder::class)->build(PracticeMode::PairsTimed, new MaterialScope($course, $lesson), $learner, LocaleSet::of('ru'), 10, false, 'x');
+    $snapshot = app(PracticeSnapshotBuilder::class)->build(PracticeMode::PairsTimed, new MaterialScope($course, $lesson), $learner, LocaleSet::of('ru'), 30, false, 'x');
 
     expect(app(PairsTimedMode::class)->mistakeLabel($snapshot->elements[0], ElementState::fromStored(null, ['matched' => [], 'wrong_left' => ['l1']]), 'ru'))->toBe([]);
 });

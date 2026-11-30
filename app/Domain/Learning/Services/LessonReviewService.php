@@ -33,6 +33,7 @@ use App\Domain\Learning\Support\LadderPolicy;
 use App\Domain\Learning\Support\LessonReviewState;
 use App\Domain\Learning\Support\MemoryStrength;
 use App\Domain\Localization\Services\LocaleResolver;
+use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\TrainingSession;
@@ -50,8 +51,9 @@ use Illuminate\Support\Facades\DB;
  *
  * WHAT IS ASKED. The words of ONE lesson the learner met for the first time TODAY (their own `word_repetitions` row was born in the
  * learner's local day - {@see LearnerClock::dayBoundsUtc()}, the day of the goal and the streak - and was graded at least once:
- * `state <> new`), active, in study order (by id), at most `learning.lesson_review.max_words`. The set is fixed in `meta` when the round
- * opens ({@see LessonReviewState}). Each word is asked until it is answered right, at most `max_serves_per_word` times; a word answered
+ * `state <> new`), active, at most `learning.lesson_review.max_words` (when there are more, the first ones in study order - by id - are
+ * taken). The set is fixed in `meta` when the round opens ({@see LessonReviewState}) IN A RANDOM ORDER, shuffled once there: the learner
+ * does not see the words in the order he has just studied them, and a reopened / continued round keeps the order it was opened with. Each word is asked until it is answered right, at most `max_serves_per_word` times; a word answered
  * wrong comes back after the others. Objective exercises only: "pick the translation" (meaning), "pick the word" (reverse) and - when
  * the word has a file - "pick by ear" (audio), alternating by the position of the word and its serve; a card without three distractors
  * falls back to flash (the learner's own grade), as in every mode.
@@ -151,12 +153,13 @@ final class LessonReviewService
      * Opens (or returns) the learner's review of the lesson. Must not be called inside an outer transaction (the lost-race recovery
      * re-reads the winner's row after a unique violation).
      *
+     * @param  string|null  $orderSeed  the seed of the order of the words ({@see SeededShuffle}); random when null - a test passes its own
      * @param  Lesson  $lesson  with `stage.course` loaded ({@see CourseCatalogService::lessonWithContext()})
      *
      * @throws LessonReviewException disabled | no_new_words | no_objective_exercise
      * @throws TrainingSessionException lesson_not_available (404 for the client, as `mode: lesson`)
      */
-    public function open(Learner $learner, Lesson $lesson, string $source = 'self', ?CarbonImmutable $now = null): TrainingSession
+    public function open(Learner $learner, Lesson $lesson, string $source = 'self', ?CarbonImmutable $now = null, ?string $orderSeed = null): TrainingSession
     {
         $now ??= CarbonImmutable::now();
 
@@ -172,7 +175,7 @@ final class LessonReviewService
         $day = $this->day($learner, $now);
 
         try {
-            $result = DB::transaction(fn (): TrainingSession|LessonReviewException => $this->openLocked($learner, $lesson, $source, $now, $day));
+            $result = DB::transaction(fn (): TrainingSession|LessonReviewException => $this->openLocked($learner, $lesson, $source, $now, $day, $orderSeed ?? SeededShuffle::newSeed()));
         } catch (UniqueConstraintViolationException) {
             // Lost the race against an open that bypassed the learner lock: the winner's row serves when it is this lesson.
             /** @var TrainingSession|null $winner */
@@ -191,7 +194,7 @@ final class LessonReviewService
         return $result;
     }
 
-    private function openLocked(Learner $learner, Lesson $lesson, string $source, CarbonImmutable $now, DayBounds $day): TrainingSession|LessonReviewException
+    private function openLocked(Learner $learner, Lesson $lesson, string $source, CarbonImmutable $now, DayBounds $day, string $orderSeed): TrainingSession|LessonReviewException
     {
         LearnerRowLock::take((int) $learner->id);
 
@@ -210,11 +213,13 @@ final class LessonReviewService
             }
         }
 
-        // Read under the lock: the set is the words met today as they are now.
+        // Read under the lock: the set is the words met today as they are now (the first `max_words` of the study order), then laid
+        // out in a random order once: the order stays in `meta`, `LessonReviewState::next()` walks it.
         $words = $this->wordsMetToday((int) $learner->id, (int) $lesson->id, $day->startUtc);
         if ($words === []) {
             return new LessonReviewException(LessonReviewException::REASON_NO_NEW_WORDS);
         }
+        $words = SeededShuffle::apply($words, $orderSeed, 'lesson_review:order');
 
         $attributes = [
             'learner_id' => $learner->id,

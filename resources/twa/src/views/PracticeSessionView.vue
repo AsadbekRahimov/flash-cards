@@ -175,6 +175,8 @@ const liveText = computed((): string => {
   const done = outcome.value
   if (done === null || status.value !== 'verdict') return ''
   if (done.element.kind === 'pairs_round') {
+    // A timed game has no rounds to count (there are more than the clock allows): the score and the clock are its words.
+    if (isTimed.value) return ''
     return t('practice.session.round_done', { round: done.element.round, rounds: done.element.rounds })
   }
   const words = verdictLabel(done.element.kind, done.verdict)

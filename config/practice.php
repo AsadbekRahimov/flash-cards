@@ -54,7 +54,8 @@ return [
         'pairs' => ['rounds' => 3, 'per_round' => 4, 'min_per_round' => 3],
         'dictation' => ['max_replacements' => 2, 'phrases_max' => 3],
         // Pairs against the clock (docs/16 §5.5a): `seconds` from POST /start; a wrong match moves the deadline by `mismatch_penalty_ms`;
-        // an answer is taken until `deadline + grace_ms`; `rounds` x `per_round` pairs, laid out again from the same words when there are few.
+        // an answer is taken until `deadline + grace_ms`; `rounds` x `per_round` pairs, laid out again from the same words when there are few. `rounds` is
+        // meant to be more than anyone gets through in `seconds` (30 x 4 = 120 pairs): the game ends with the clock, not with the last round.
         'pairs_timed' => ['seconds' => 60, 'rounds' => 30, 'per_round' => 4, 'min_words' => 8, 'mismatch_penalty_ms' => 2000, 'grace_ms' => 1500],
     ],
     'content' => [
