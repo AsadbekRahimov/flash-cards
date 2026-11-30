@@ -1,6 +1,6 @@
 #!/bin/sh
 # Start of the app-api container in Octane mode (Dockerfile stage app-octane; docker/entrypoint.sh has built the caches).
-# `exec`: php (artisan) is PID 1 and receives SIGTERM - Octane stops FrankenPHP after the requests in flight (compose
+# `exec`: php (artisan) replaces the shell and is the only child of tini (PID 1), which forwards SIGTERM - Octane stops FrankenPHP after the requests in flight (compose
 # stop_grace_period 30s). No --https: TLS is nginx's. The admin API of Caddy listens on the loopback only.
 
 set -eu
