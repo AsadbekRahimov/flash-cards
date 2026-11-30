@@ -1174,9 +1174,9 @@ afterCommit: product_events (session_finished при завершении)
 - `error_hunt`: `{ "id", "kind": "error_hunt", "step": "locate"|"fix", "tokens": [{id, text}], "located": null | {"token_id", "ok", "error_token_id"}, "options": null | [{id, text} ×3] }` — ключи `located` и `options` есть всегда; до шага `locate` они `null` (§5.7).
 `status = finished` → `current: null`, `summary` (§6.4). Ошибки: 404 `practice_session_not_found`.
 
-**`POST /practice/sessions/{id}/start`** (`twa-api` + `twa-practice-answer`; без тела) — `pairs_timed`: запускает часы (§5.5a), 200 `PracticeSessionResource` с `timed.deadline_at`, `server_now` и **`current` с доской первого раунда** (до старта `current: null`); повтор — тот же `deadline_at`. Ошибки: 404, 410 `practice_session_closed`, 409 `practice_not_timed`.
+**`POST /practice/sessions/{id}/start`** (`twa-practice-answer`, вне `twa-api`; без тела) — `pairs_timed`: запускает часы (§5.5a), 200 `PracticeSessionResource` с `timed.deadline_at`, `server_now` и **`current` с доской первого раунда** (до старта `current: null`); повтор — тот же `deadline_at`. Ошибки: 404, 410 `practice_session_closed`, 409 `practice_not_timed`.
 
-**`POST /practice/sessions/{id}/answer`** (лимитеры `twa-api` + `twa-practice-answer` 90/мин) — тело:
+**`POST /practice/sessions/{id}/answer`** (лимитер `twa-practice-answer` 240/мин, вне `twa-api`) — тело:
 ```json
 { "request_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", "element_id": "eK7qM2x9Ab", "time_spent_ms": 8200,
   "answer": { "order": ["fW2…", "fQ1…", …] } }
@@ -1286,7 +1286,7 @@ afterCommit: product_events (session_finished при завершении)
 | Имя | Лимит | Маршруты | Почему отдельно |
 |---|---|---|---|
 | `twa-practice-open` | 10/мин | `POST /practice/sessions`, `POST /practice/battles` (вместе с `twa-battle-invite`) | создание = снимок + запросы материала |
-| `twa-practice-answer` | 90/мин | `…/sessions/{id}/answer`, `…/replace` | пары: до ~40 запросов/мин у быстрого ученика; `twa-api` (60) тоже действует |
+| `twa-practice-answer` | 240/мин | `…/sessions/{id}/start`, `…/answer`, `…/replace` | вне `twa-api` (60): в игре на время каждое сопоставление, верное или нет, — запрос, и 60/мин обрывали игру на ~50 парах; человек делает ≤ 2–3 касаний в секунду, лимит остаётся защитой от скрипта |
 | `twa-practice-audio` | 60/мин | оба `…/audio/{element}` | 5 клипов за раз при входе в комнату; вне `twa-api`, чтобы предзагрузка не съедала основной бюджет |
 | `twa-battle-invite` | 5/мин | `POST /practice/battles` | каждое — снимок, строка, ЛС другу |
 | `twa-battle-action` | 60/мин | accept/decline/cancel/ready/surrender/answer/audio-failed | |

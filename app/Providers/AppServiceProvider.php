@@ -421,11 +421,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(max(1, (int) config('share.events_per_minute', 30)))->by('twa-share-event|'.$key);
         });
 
-        // Practice and battle (docs/16 §7.5), all keyed by the learner. `twa-practice-answer` and the creation limiters sit
-        // on top of `twa-api`; the audio and the battle poll are OUTSIDE it, with a bucket of their own.
+        // Practice and battle (docs/16 §7.5), all keyed by the learner. The creation limiters sit on top of `twa-api`; the answers of
+        // a session, the audio and the battle poll are OUTSIDE it, with a bucket of their own.
         foreach ([
             'twa-practice-open' => 10,   // a session = a snapshot + the queries of the material
-            'twa-practice-answer' => 90, // a quick learner matches ~40 pairs a minute; `twa-api` (60) applies too
+            'twa-practice-answer' => 240, // start / answer / replace, outside `twa-api`: a match is a request, a human makes 2-3 a second at most
             'twa-practice-audio' => 60,  // 5 clips at once when a room is entered
             'twa-battle-invite' => 5,    // an invitation = a snapshot, rows, a DM to the friend
             'twa-battle-action' => 60,   // accept / decline / cancel / ready / surrender / answer / audio-failed

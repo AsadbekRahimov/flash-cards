@@ -17,7 +17,7 @@ use App\Domain\Engagement\Services\Scoring\ScoreRules;
 final readonly class ScoreRuleVersion
 {
     /**
-     * @param  array{new: int, review: int, long: int}  $points
+     * @param  array{new: int, review: int, long: int}  $points  the weights of the word credits
      * @param  array{free: ScoreLimits, pro: ScoreLimits}  $limits
      */
     public function __construct(
@@ -29,9 +29,10 @@ final readonly class ScoreRuleVersion
         public array $limits,
     ) {}
 
+    /** The points of a word credit of this kind; a practice credit has no fixed weight (its points are the session's own) - 0 here. */
     public function pointsFor(ScoreKind $kind): int
     {
-        return $this->points[$kind->value];
+        return $kind->isWord() ? $this->points[$kind->value] : 0;
     }
 
     public function limitsFor(ScoreCategory $category): ScoreLimits
