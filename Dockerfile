@@ -30,7 +30,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
 # extension any more), so only what is really missing is built here.
 # postgresql18-client: pg_dump of spatie/laravel-backup must not be older than the PostgreSQL 18 server.
 RUN apk add --no-cache \
-        bash curl icu-dev libzip-dev postgresql-dev postgresql18-client \
+        bash curl icu-dev libzip-dev postgresql-dev postgresql18-client tini \
         freetype-dev libpng-dev libjpeg-turbo-dev \
         linux-headers autoconf g++ make \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
@@ -121,7 +121,11 @@ RUN composer install \
         --no-progress \
         --optimize-autoloader
 
-ENTRYPOINT ["docker/entrypoint.sh"]
+# tini is PID 1: it reaps orphaned processes (the background tasks of the scheduler, `runInBackground()`), which otherwise pile
+# up as zombies, and forwards signals to its only child. docker/entrypoint.sh ends with `exec "$@"`, so SIGTERM / SIGQUIT
+# reach php-fpm / artisan. No -g: the signal goes to the main process only, not to its group. No `init: true` in compose.
+RUN test -x /sbin/tini
+ENTRYPOINT ["/sbin/tini", "--", "docker/entrypoint.sh"]
 CMD ["php-fpm"]
 
 HEALTHCHECK --interval=10s --timeout=5s --retries=6 \
@@ -143,7 +147,7 @@ ARG PHPREDIS_VERSION=6.3.0
 ARG GID=1000
 
 RUN apk add --no-cache \
-        bash curl icu-dev libzip-dev postgresql-dev postgresql18-client \
+        bash curl icu-dev libzip-dev postgresql-dev postgresql18-client tini \
         freetype-dev libpng-dev libjpeg-turbo-dev \
         linux-headers autoconf g++ make \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
@@ -197,7 +201,9 @@ USER app
 RUN cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php \
     && chmod +x docker/entrypoint.sh docker/octane-start.sh
 
-ENTRYPOINT ["docker/entrypoint.sh"]
+# tini as PID 1, as in the `app` stage.
+RUN test -x /sbin/tini
+ENTRYPOINT ["/sbin/tini", "--", "docker/entrypoint.sh"]
 CMD ["docker/octane-start.sh"]
 
 # Behind nginx only: TLS and compression are nginx's, the port is not published.

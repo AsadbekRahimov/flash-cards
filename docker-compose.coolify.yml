@@ -144,6 +144,8 @@ services:
       lf-migrate:
         condition: service_completed_successfully
     command: ["php", "artisan", "queue:work", "redis", "--queue=high", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+    # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+    stop_grace_period: 130s
     mem_limit: ${QUEUE_MEM_LIMIT:-320m}
 
   lf-queue-default:
@@ -152,6 +154,8 @@ services:
       lf-migrate:
         condition: service_completed_successfully
     command: ["php", "artisan", "queue:work", "redis", "--queue=default", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+    # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+    stop_grace_period: 130s
     mem_limit: ${QUEUE_MEM_LIMIT:-320m}
 
   lf-queue-low:
@@ -160,6 +164,8 @@ services:
       lf-migrate:
         condition: service_completed_successfully
     command: ["php", "artisan", "queue:work", "redis", "--queue=low,tts", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+    # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+    stop_grace_period: 130s
     mem_limit: ${QUEUE_MEM_LIMIT:-320m}
     volumes:
       - app_storage:/var/www/html/storage
@@ -177,6 +183,8 @@ services:
       lf-migrate:
         condition: service_completed_successfully
     command: ["php", "artisan", "schedule:work"]
+    # schedule:work waits for the schedule:run in hand; background tasks are reaped by tini (PID 1 of the image).
+    stop_grace_period: 30s
     mem_limit: ${SCHEDULER_MEM_LIMIT:-384m}
     volumes:
       - app_storage:/var/www/html/storage

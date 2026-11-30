@@ -195,6 +195,8 @@ services:
             - app_audio:/var/www/html/storage/app/public/audio
             - app_share_cards:/var/www/html/storage/app/public/share-cards
         command: ["php", "artisan", "queue:work", "redis", "--queue=high", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+        # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+        stop_grace_period: 130s
 
     queue-default:
         image: lexiflow/app:${IMAGE_TAG:-latest}
@@ -215,6 +217,8 @@ services:
             - app_audio:/var/www/html/storage/app/public/audio
             - app_share_cards:/var/www/html/storage/app/public/share-cards
         command: ["php", "artisan", "queue:work", "redis", "--queue=default", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+        # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+        stop_grace_period: 130s
 
     # `low`, then `tts` (PregenerateWordAudioJob, GeneratePracticeAudioJob - long jobs) when `low` is empty: docs/26 §9.3.
     queue-low:
@@ -241,6 +245,8 @@ services:
             # Here: the worker of `tts` synthesizes.
             - ${GOOGLE_TTS_KEY_FILE:-/dev/null}:/run/secrets/google-tts.json:ro
         command: ["php", "artisan", "queue:work", "redis", "--queue=low,tts", "--sleep=1", "--tries=3", "--timeout=120", "--max-time=3600"]
+        # Longer than --timeout=120: on the stop signal the worker finishes the job in hand and exits.
+        stop_grace_period: 130s
 
     scheduler:
         image: lexiflow/app:${IMAGE_TAG:-latest}
@@ -266,6 +272,8 @@ services:
             # Here: `audio:reconcile` checks the key before it queues a night of jobs.
             - ${GOOGLE_TTS_KEY_FILE:-/dev/null}:/run/secrets/google-tts.json:ro
         command: ["php", "artisan", "schedule:work"]
+        # schedule:work waits for the schedule:run in hand; background tasks are reaped by tini (PID 1 of the image).
+        stop_grace_period: 30s
 
     nginx:
         build:
