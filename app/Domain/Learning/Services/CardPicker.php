@@ -13,6 +13,7 @@ use App\Domain\Learning\Support\NewCardBudget;
 use App\Domain\Learning\Support\RepetitionWithWord;
 use App\Domain\Learning\Support\SprintLimits;
 use App\Domain\Learning\Support\TrainingScope;
+use App\Domain\Practice\Services\PracticeAvailabilityCache;
 use App\Models\TrainingReview;
 use App\Models\TrainingSession;
 use App\Models\Word;
@@ -87,6 +88,7 @@ final class CardPicker
         private readonly LearningPolicy $policy,
         private readonly NewWordFrontier $frontier,
         private readonly LadderPolicy $ladder,
+        private readonly PracticeAvailabilityCache $practiceAvailability,
     ) {}
 
     /**
@@ -290,6 +292,9 @@ final class CardPicker
                 'meta' => [],
             ]);
             $budget->spend();
+            // The practice hub counts its material from the learner's rows: a new row moves the learner to a new key. After the
+            // commit (nothing of Redis under the learner lock); a rolled-back pick bumps nothing.
+            DB::afterCommit(fn () => $this->practiceAvailability->bump($learnerId));
 
             return [CardPick::card($rep, $new, 'new'), false, false, false, false];
         });

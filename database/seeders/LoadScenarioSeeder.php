@@ -8,6 +8,7 @@ use App\Domain\Engagement\Exceptions\FriendshipException;
 use App\Domain\Engagement\Services\FriendshipService;
 use App\Domain\Operations\Services\LoadTestClassroom;
 use App\Domain\Operations\Services\LoadTestTokenIssuer;
+use App\Domain\Practice\Services\PracticeAvailabilityCache;
 use App\Models\Course;
 use App\Models\Learner;
 use Illuminate\Database\Seeder;
@@ -79,6 +80,11 @@ final class LoadScenarioSeeder extends Seeder
         $this->introduce($soloIds, $wordIds);
         if ($memberIds !== []) {
             $this->introduce($memberIds, $lesson === null ? $wordIds : array_values(array_diff($wordIds, $classroom->lessonWordIds($lesson))));
+        }
+        // The rows are written directly, past CardPicker: the practice hub's report of these learners is another one now.
+        $availability = app(PracticeAvailabilityCache::class);
+        foreach ($learnerIds as $learnerId) {
+            $availability->bump($learnerId);
         }
         Learner::query()->whereIn('id', $learnerIds)->update(['practice_pilot_at' => now(), 'active_course_id' => $course->id]);
         [$made, $existing, $failed] = $this->befriend($learnerIds);

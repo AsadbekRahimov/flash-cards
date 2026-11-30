@@ -307,6 +307,8 @@ it('spends one statement on the limits of a Free learner in /me and the hub, fou
     $learner = Learner::factory()->create();
     limitsMe($learner)->assertOk(); // warms the cache of the entitlement, the way any first request does
 
+    limitsHub($learner, $course->slug)->assertOk(); // and the report of the hub, which the second request would find in the cache
+
     $me = QueryLog::during(fn () => limitsMe($learner)->assertOk());
     $hub = QueryLog::during(fn () => limitsHub($learner, $course->slug)->assertOk());
     $open = QueryLog::during(fn () => limitsOpen($learner, $course->slug)->assertCreated());

@@ -42,6 +42,7 @@ final class PracticeHubService
         private readonly LocaleResolver $locales,
         private readonly PracticeLimits $limits,
         private readonly PracticeRecords $records,
+        private readonly PracticeAvailabilityCache $availabilityCache,
     ) {}
 
     /**
@@ -62,7 +63,13 @@ final class PracticeHubService
 
         $availability = $access->isProRequired()
             ? []
-            : $this->material->availability(MaterialScope::forCount($course, $lesson), $learner, new LocaleSet([$locale]));
+            : $this->availabilityCache->remember(
+                $learner,
+                $course,
+                $lesson,
+                $locale,
+                fn (): array => $this->material->availability(MaterialScope::forCount($course, $lesson), $learner, new LocaleSet([$locale])),
+            );
 
         // The personal bests (one statement): only the modes with a clock show one.
         $records = $access->isProRequired() ? [] : $this->records->forLearner($learner->id);

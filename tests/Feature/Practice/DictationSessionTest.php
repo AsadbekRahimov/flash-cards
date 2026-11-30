@@ -11,6 +11,7 @@ use App\Models\PracticeSession;
 use App\Models\ProductEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -162,7 +163,11 @@ it('answers 422 with the numbers when there is nothing to play, and a session ne
 it('shows the dictation in the hub with the numbers and the reason', function (): void {
     [$learner, $course, $lesson] = DictationKit::world();
     DictationKit::stock($lesson, $learner, 2, 0);
-    $hub = fn (): array => collect($this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes'))->firstWhere('mode', 'dictation');
+    $hub = function () use ($learner, $course, $lesson): array {
+        Cache::flush(); // the test writes the words past CardPicker, which is what moves the learner to a new key of the cached report
+
+        return collect($this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes'))->firstWhere('mode', 'dictation');
+    };
 
     expect($hub())->toBe(['mode' => 'dictation', 'state' => 'not_enough', 'available' => 2, 'required' => 3, 'reason' => 'no_audio_words', 'estimate_seconds' => 180]);
 
@@ -177,7 +182,11 @@ it('tells the hub card of a lesson with no phrases and two voiced words learned 
     DictationKit::word($lesson, $learner, 'mother', 'мама');
     DictationKit::word($lesson, $learner, 'father', 'папа');
     DictationKit::word($lesson, $learner, 'sister', 'сестра', introduced: false);   // voiced, not learned yet
-    $hub = fn (): array => collect($this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes'))->firstWhere('mode', 'dictation');
+    $hub = function () use ($learner, $course, $lesson): array {
+        Cache::flush(); // the test writes the words past CardPicker, which is what moves the learner to a new key of the cached report
+
+        return collect($this->withHeaders(PracticeKit::headers($learner))->getJson("/api/twa/practice/hub?course={$course->slug}&lesson_id={$lesson->id}")->assertOk()->json('modes'))->firstWhere('mode', 'dictation');
+    };
 
     expect($hub())->toBe(['mode' => 'dictation', 'state' => 'not_enough', 'available' => 2, 'required' => 3, 'reason' => 'no_words', 'estimate_seconds' => 180]);
 
