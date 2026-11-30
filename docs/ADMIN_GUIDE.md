@@ -1071,6 +1071,53 @@ by person (learner, option, time). Two CSV files (Excel opens them, `;`-separate
 **If something goes wrong.** «Telegram не доставил сообщение» on the test send — open the bot and press Start. «Текст не помещается» —
 shorten the question or the options (a caption with a picture holds 1 024 characters together with the list of options).
 
+## Announcements in the bot (Объявления, docs/41)
+
+An announcement is news you send from the bot to the learners' private chats and/or to the Telegram groups the bot is in. Two kinds:
+**your own message** (a text in Russian and Uzbek, an optional picture, one optional link button) or **a post of your channel,
+forwarded as it is** (with the «Переслано из…» header, no button). Only an active admin sees them (Администрирование → Объявления);
+teachers and centers do not.
+
+**How to send one**
+
+1. **Create** («Новое объявление»): an internal title (recipients do not see it) and what to send.
+   - *«Своё объявление»*: the text in Russian and Uzbek (plain text, no formatting; links and @names become clickable by themselves;
+     up to 4 096 characters, with a picture up to 1 024 — the text becomes the caption), an optional picture (JPEG or PNG, up to
+     `BROADCASTS_IMAGE_MAX_KB`, 5 MB by default) and an optional button: the label in both languages (up to 40 characters) **and** the
+     address (http or https) — all three fields or none.
+   - *«Переслать пост канала»*: paste the link to the post (in Telegram: «Копировать ссылку» on the post, e.g. `t.me/muhrla_news/123`;
+     a private channel `t.me/c/…/123` also works). There is no text, picture or button of your own. **The bot must be an administrator
+     of the channel** — add it in the channel settings first. A post that is an album forwards **one message only** (the one the link
+     points to): publish the news you want to forward as a single message (one photo with a caption).
+2. **Recipients** («Кому отправить»): «Ученикам (личные сообщения)» and/or «Группам с ботом» — at least one. For learners the filters are
+   the same as in a poll (plan, language, course, region, only those who finished the introduction); groups get it only if they are
+   activated in Администрирование → Telegram-группы and the bot is still in them. The language of a group is the one set on the group,
+   otherwise Russian; a learner gets their own interface language. Press **«Посчитать получателей»** to see the numbers right now.
+   Learners who blocked the bot, deleted and banned ones never get an announcement. The list is fixed at the launch.
+3. **Save** and look at the **preview** (the text and the button in both languages).
+4. **«Отправить себе»**: the saved announcement goes to your own Telegram (link it in your profile first, then open the bot and press
+   Start). For a forward this also checks the channel: the bot sees it, is its administrator, and the post exists — otherwise a clear
+   message says what to fix. **An announcement cannot be launched without at least one test send that arrived.** If you change it
+   afterwards, send it to yourself again.
+5. **«Запустить»**: the dialog names how many learners and how many groups will get it. After the launch only the title can change.
+   The sending is gradual (at most 15 messages a second, shared with every other mass sending, and it yields to the other messages of
+   the bot). **Do not launch it while a poll is still going out** — both slow down (about twice as long, the voice tasks wait too);
+   there is no hard ban, so an urgent news can still go out. For the first big sending, look at «Заблокировали бота» on the status page:
+   news is blocked more often than a poll.
+6. **«Остановить рассылку»** stops sending to those who have not got it yet; what is sent stays. A sending that is not finished within
+   24 hours is stopped by itself (the rest is skipped).
+
+**Status** («Статус рассылки» on the announcement; refreshes itself every 10 seconds while it is going out): the learners and the groups
+apart — recipients, sent, skipped, blocked the bot / the bot was removed from the group, errors, unknown (Telegram did not answer — such
+a message is never sent again), still waiting. Test sends are not counted. If it was stopped, the page says why: by an administrator, the
+picture file is gone, the post was deleted, the channel forbids saving its content, or the bot no longer sees the channel. After 180 days
+the delivery rows are deleted (`broadcasts:prune`, nightly, `BROADCASTS_RETENTION_DAYS`); the numbers stay.
+
+**If something goes wrong.** «Telegram не доставил сообщение» on the test send — open the bot and press Start. «Добавьте бота
+администратором канала» — add the bot as a channel admin and send the test again. «Пост не найден» — the post was deleted or the link
+has a wrong number. «Запрещено сохранение содержимого» — the channel forbids forwarding: turn the restriction off in the channel settings
+or send your own announcement. «Текст не помещается» — shorten it (a caption with a picture holds 1 024 characters).
+
 ## Friends' cup (Кубки друзей, docs/33)
 
 A friends' cup is a 7-day tournament inside a Telegram group: anyone in the chat proposes it with the button of the bot or `/cup`, an

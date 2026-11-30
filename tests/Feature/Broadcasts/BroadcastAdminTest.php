@@ -163,7 +163,8 @@ it('creates a draft of a message with the button, both recipients and the creato
         ->and($broadcast->kind)->toBe(BroadcastKind::Message)
         ->and($broadcast->created_by_user_id)->toBe($this->admin->id)
         ->and($broadcast->text)->toBe(['ru' => 'В приложении появился раздел фраз!', 'uz' => 'Ilovada iboralar bo\'limi paydo bo\'ldi!'])
-        ->and($broadcast->button)->toBe(['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz/phrases'])
+        // jsonb keeps no key order (PostgreSQL sorts them): compare as a set.
+        ->and($broadcast->button)->toEqual(['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz/phrases'])
         ->and($broadcast->to_learners)->toBeTrue()
         ->and($broadcast->to_groups)->toBeTrue()
         ->and($broadcast->source_url)->toBeNull()
@@ -249,7 +250,7 @@ it('takes a button of all three fields or of none', function (): void {
 
     expect($none->button)->toBeNull()
         ->and($absent->button)->toBeNull()
-        ->and($all->button)->toBe(['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz']);
+        ->and($all->button)->toEqual(['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz']);
 });
 
 // --- the form: a forward ---------------------------------------------------------------------------------------------------
