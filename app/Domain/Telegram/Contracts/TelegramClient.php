@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Telegram\Contracts;
 
+use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\DTO\PreparedInlineMessage;
@@ -102,6 +103,26 @@ interface TelegramClient
      *                              without a `message_id`
      */
     public function sendTextMessage(int|string $chatId, string $text, ?array $replyMarkup = null): SentMessage;
+
+    /**
+     * Forwards a message of `$fromChatId` (a channel by `@username` or `-100…`) to `$chatId` AT ONCE (`forwardMessage`, docs/41
+     * §2.4): the "Forwarded from …" header stays, no keyboard can be added. Returns the copy in the recipient's chat.
+     *
+     * @throws TelegramForbiddenException 403, or 400 "chat not found" - which may be the RECIPIENT (a deleted account) or the
+     *                                    SOURCE (a channel the bot cannot see): the caller tells them apart with {@see getChat()}
+     * @throws TelegramApiException any other failed call ({@see TelegramRateLimitedException} for a 429; a 400 "message to forward
+     *                              not found" / "message can't be forwarded" is about the source), or an answer without a `message_id`
+     */
+    public function forwardMessage(int|string $chatId, int|string $fromChatId, int $messageId): SentMessage;
+
+    /**
+     * The chat behind an id or a `@username` (`getChat`, docs/41 §2.4): its numeric id, type, title, username. Not a send: a refusal
+     * is never mapped to "unreachable".
+     *
+     * @throws TelegramApiException when Telegram refuses (400 "chat not found": the chat does not exist or the bot cannot see it)
+     *                              or cannot be reached ({@see TelegramRateLimitedException} for a 429)
+     */
+    public function getChat(int|string $chatId): ChatInfo;
 
     /**
      * Answers a tapped inline button. Without a text it only dismisses the spinner; with one the tapper alone sees it

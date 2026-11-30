@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Domain\Telegram\Contracts\TelegramClient;
+use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\DTO\PreparedInlineMessage;
@@ -52,7 +53,7 @@ final class FakeTelegramClient implements TelegramClient
     public bool $failAnswers = false;
 
     /**
-     * The next N sendMessage / sendWebAppButton / sendPhoto / sendGroupMessage / sendPhotoMessage / sendTextMessage calls throw like
+     * The next N sendMessage / sendWebAppButton / sendPhoto / sendGroupMessage / sendPhotoMessage / sendTextMessage / forwardMessage calls throw like
      * a Bot API outage (a retried job then succeeds); a failed call is not recorded and takes no message id.
      */
     public int $failSends = 0;
@@ -94,6 +95,24 @@ final class FakeTelegramClient implements TelegramClient
 
     /** @var list<array{chat_id:int|string, message_id:int, caption:string, markup:array<string, mixed>|null}> editMessageCaption calls */
     public array $captionEdits = [];
+
+    /**
+     * forwardMessage calls (docs/41): `message_id` is the source post, `message_id_sent` the copy in the recipient's chat.
+     *
+     * @var list<array{chat_id:int|string, from_chat_id:int|string, message_id:int, message_id_sent:int}>
+     */
+    public array $forwards = [];
+
+    /**
+     * What getChat answers per chat id / `@username` (as a string key): a ChatInfo, or a Throwable to throw. A chat not listed is a
+     * channel under that id.
+     *
+     * @var array<string, ChatInfo|\Throwable>
+     */
+    public array $chats = [];
+
+    /** @var list<int|string> every getChat call */
+    public array $chatLookups = [];
 
     /** When true, editMessageCaption throws Telegram's 400 "message is not modified" ({@see TelegramApiException::isMessageNotModified()}). */
     public bool $failCaptionEdits = false;
@@ -264,6 +283,31 @@ final class FakeTelegramClient implements TelegramClient
         $this->textMessages[] = ['chat_id' => $chatId, 'text' => $text, 'markup' => $replyMarkup, 'message_id' => $messageId];
 
         return new SentMessage($messageId);
+    }
+
+    public function forwardMessage(int|string $chatId, int|string $fromChatId, int $messageId): SentMessage
+    {
+        $this->failNextSend('forwardMessage', $chatId);
+        $sentId = $this->nextMessageId++;
+        $this->forwards[] = ['chat_id' => $chatId, 'from_chat_id' => $fromChatId, 'message_id' => $messageId, 'message_id_sent' => $sentId];
+
+        return new SentMessage($sentId);
+    }
+
+    public function getChat(int|string $chatId): ChatInfo
+    {
+        $this->chatLookups[] = $chatId;
+
+        $answer = $this->chats[(string) $chatId] ?? null;
+        if ($answer instanceof \Throwable) {
+            throw $answer;
+        }
+        if ($answer !== null) {
+            return $answer;
+        }
+
+        // Unknown to the script: a channel under this id (a `@username` gets a made-up negative id).
+        return new ChatInfo(is_int($chatId) ? $chatId : (is_numeric($chatId) ? (int) $chatId : -1_000_000_000_000 - crc32((string) $chatId)), 'channel', 'Fake channel');
     }
 
     public function answerCallbackQuery(string $callbackQueryId, ?string $text = null, bool $showAlert = false): void
