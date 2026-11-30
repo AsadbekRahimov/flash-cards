@@ -1,7 +1,8 @@
 #!/bin/sh
 # Server probe for the Octane container: where does the CPU of a request go BEFORE the application code?
 #
-# Run on the host of the stack (read-only: no data is written, nothing is restarted):
+# Run on the host of the stack. Nothing is restarted and no application data is written; the 401 step leaves one rate-limiter
+# key of 127.0.0.1 in Redis for a minute.
 #     sh tests/load/server-probe.sh                 # containers lf-api and lf-app (docker-compose.coolify.yml)
 #     API=app-api FPM=app sh tests/load/server-probe.sh
 #
@@ -14,9 +15,13 @@
 
 set -eu
 
-API="${API:-lf-api}"
-FPM="${FPM:-lf-app}"
+# Coolify names containers <service>-<uuid>: find them by the compose service label unless a name is given.
+find_container() { docker ps -q --filter "label=com.docker.compose.service=$1" | head -n 1; }
+API="${API:-$(find_container lf-api)}"
+FPM="${FPM:-$(find_container lf-app)}"
 N="${N:-400}"
+[ -n "$API" ] || { echo "No running lf-api container: pass API=<container name or id>" >&2; exit 1; }
+docker exec "$API" test -r /sys/fs/cgroup/cpu.stat || { echo "No /sys/fs/cgroup/cpu.stat in $API (cgroup v1?): steps 2-3 need cgroup v2" >&2; exit 1; }
 
 BENCH='<?php
 $t = hrtime(true);
@@ -33,7 +38,7 @@ printf("%s %s: %.0f ms\n", PHP_VERSION, PHP_ZTS ? "ZTS" : "NTS", (hrtime(true) -
 '
 
 echo "== 1. Pure PHP speed (lower is better; glibc NTS reference: ~350-450 ms on a Xeon 2.1 GHz)"
-for c in "$API" "$FPM"; do
+for c in "$API" "${FPM:-lf-app}"; do
     if docker inspect "$c" >/dev/null 2>&1; then
         for run in 1 2 3; do
             printf '%s  ' "$c"
@@ -47,21 +52,22 @@ done
 cpu_usec() { docker exec "$API" sh -c "sed -n 's/^usage_usec //p' /sys/fs/cgroup/cpu.stat"; }
 
 per_request() {
-    # $1 label, $2 path. Idle CPU of the container over the same time is subtracted.
+    # $1 label, $2 path, $3 requests. Idle CPU of the container over the same time is subtracted.
     idle0=$(cpu_usec); sleep 5; idle1=$(cpu_usec)
     idle_per_s=$(( (idle1 - idle0) / 5 ))
     t0=$(date +%s%N); c0=$(cpu_usec)
-    docker exec "$API" sh -c "i=0; while [ \$i -lt $N ]; do curl -s -o /dev/null -H 'Accept: application/json' http://127.0.0.1:8000$2; i=\$((i+1)); done"
+    docker exec "$API" sh -c "i=0; while [ \$i -lt $3 ]; do curl -s -o /dev/null -H 'Accept: application/json' http://127.0.0.1:8000$2; i=\$((i+1)); done"
     c1=$(cpu_usec); t1=$(date +%s%N)
     wall_ms=$(( (t1 - t0) / 1000000 ))
     busy=$(( c1 - c0 - idle_per_s * wall_ms / 1000 ))
-    echo "$1: $(( busy / N )) usec CPU per request ($N requests in ${wall_ms} ms; curl itself is inside the number: ~1500-3000 usec)"
+    echo "$1: $(( busy / $3 )) usec CPU per request ($3 requests in ${wall_ms} ms; curl itself is inside the number: ~1500-3000 usec)"
 }
 
 echo
 echo "== 2. CPU of $API per request, one at a time"
-per_request "GET /up (no api middleware, no database)" /up
-per_request "GET /api/twa/me without a token (401)   " /api/twa/me
+per_request "GET /up (no api middleware, no database)" /up "$N"
+# 50: the limiter of unauthorized requests answers 429 after 60 a minute.
+per_request "GET /api/twa/me without a token (401)   " /api/twa/me 50
 
 echo
 echo "== 3. Limits and pressure of $API"

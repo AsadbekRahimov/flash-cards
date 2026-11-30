@@ -126,10 +126,11 @@ services:
     environment:
       APP_SURFACE: api
       DB_PERSISTENT: "false"
-      # 2 workers per vCPU (FrankenPHP's own default): a worker spends about half of a request waiting for PostgreSQL and
+      # 7 workers on 4 vCPU - the ceiling without a Caddyfile of our own (FrankenPHP starts 2 x CPU = 8 threads and wants
+      # fewer workers than threads, docs/21 §3.4; 8 and more only after checking that the image starts with it). A worker spends about half of a request waiting for PostgreSQL and
       # Redis, so 4 workers on 4 vCPU left the cores idle - the k6 run of 2026-11-29 hit its ceiling (27-31 requests/s) with
       # lf-api at 1.6-2.7 cores of 4 (docs/AUDIT_2026-11-10_RU.md H3). Raise API_MEM_LIMIT together with it.
-      OCTANE_WORKERS: "${OCTANE_WORKERS:-8}"
+      OCTANE_WORKERS: "${OCTANE_WORKERS:-7}"
       OCTANE_MAX_REQUESTS: "${OCTANE_MAX_REQUESTS:-5000}"
       OCTANE_HTTPS: "true"
       # Behind nginx REMOTE_ADDR is the nginx container. Only the private network of the stack is trusted (nginx is the
