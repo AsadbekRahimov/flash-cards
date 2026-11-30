@@ -8,6 +8,7 @@ use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Learners\Support\StoredDate;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * One aggregate over the two dates on `learner_daily_stats_date_idx (date)`; the result is an array of scalars in the pure cache
  * ({@see WidgetCache}, `admin:widget:study_today:v1:all:<date>`, fresh {@see FRESH_SECONDS}); numbers are cast back on read.
  */
+#[Scoped]
 final class StudyTodayStats
 {
     public const WIDGET = 'study_today';

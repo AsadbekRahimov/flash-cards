@@ -8,6 +8,7 @@ use App\Domain\Cup\DTO\BestResult;
 use App\Domain\Cup\DTO\DayScore;
 use App\Domain\Cup\Support\CupScoring;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * The points of the day are added by ONE upsert clamped to the cap of the round in SQL (a retried or a racing writer never passes 20),
  * then the participant's best days are read back (≤ `days` rows) and written.
  */
+#[Scoped]
 final class CupScoreBook
 {
     /** The day was played: its row exists (with 0 points) and counts in `days_played`. Under the lock of the participant. */

@@ -7,6 +7,7 @@ namespace App\Domain\Analytics\Services;
 use App\Domain\Analytics\Enums\ProductEventName;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
  * @phpstan-type Cell array{platform: string, start: string, segment: string, opens: int, small: bool, metrics: array<string, Measure>}
  * @phpstan-type Report array{from: string, to: string, opens: int, truncated: bool, cells: list<Cell>}
  */
+#[Scoped]
 final class ClientTimingReport
 {
     /** The measures in the order of the report. */

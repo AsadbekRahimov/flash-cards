@@ -16,6 +16,7 @@ use App\Models\Poll;
 use App\Models\PollDelivery;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +30,7 @@ use Illuminate\Support\Str;
  * (`sent`, `forbidden` - the administrator has to open the bot -, `failed` with `error_code`, `unknown` after a timeout) for the
  * notification of O6.
  */
+#[Scoped]
 final class PollTestSender
 {
     public function __construct(

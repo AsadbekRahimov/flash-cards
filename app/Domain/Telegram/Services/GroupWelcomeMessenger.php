@@ -12,6 +12,7 @@ use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Domain\Telegram\Support\CupCallback;
 use App\Models\Cup;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Log;
  * Where the friends' cup is open to the group (`CUP_ACCESS`, docs/33 §6.1) and the chat has no cup yet, the same message offers it:
  * one more line and the button «Создать кубок друзей» (`cup:new`).
  */
+#[Scoped]
 final class GroupWelcomeMessenger
 {
     public function __construct(

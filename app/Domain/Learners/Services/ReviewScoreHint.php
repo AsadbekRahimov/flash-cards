@@ -14,6 +14,7 @@ use App\Jobs\SendLearnerReminderJob;
 use App\Models\Learner;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\DB;
  * On ({@see enabled()}) = `leagues.scoring.mode = live` and the rating day of now counts by v2 in its week or its month: in `off` /
  * `shadow` or before the start of v2 a review earns no points and the hint is never even looked for.
  */
+#[Scoped]
 final class ReviewScoreHint
 {
     /** The modes of a lesson: the words a learner met in one (`word_repetitions.introduced_mode`). */

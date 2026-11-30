@@ -22,6 +22,7 @@ use App\Domain\Telegram\Support\TwaScreen;
 use App\Models\Course;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Renders onboarding and `/settings` screens: message text from `lang/{ru,uz}/onboarding.php` in the
@@ -35,6 +36,7 @@ use Carbon\CarbonImmutable;
  * The region step (docs/35 §2.3) has two screens in ONE message: `…:region:uz` and `…:region:back` edit it to the other screen
  * ({@see editStep()}); every button is made by {@see BotButtons} (≤ 64 bytes).
  */
+#[Scoped]
 final class OnboardingMessenger
 {
     public const ONBOARDING_PREFIX = 'onb1';

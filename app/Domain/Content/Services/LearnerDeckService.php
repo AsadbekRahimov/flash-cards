@@ -16,6 +16,7 @@ use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\Word;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,7 @@ use Illuminate\Support\Str;
  * `lexeme_id` NULL - the learner writes the translation himself, so the word earns no points of the rating, and its answers neither
  * credit nor spend the attempt of the day of the same spelling in a course of the platform. It is studied as usual.
  */
+#[Scoped]
 final class LearnerDeckService
 {
     /** Technical title stored in the DB; the TWA shows `decks.*` lang keys in the learner's locale (CourseCatalogService). */

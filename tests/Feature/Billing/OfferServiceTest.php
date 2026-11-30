@@ -130,3 +130,36 @@ it('picks the applicable offer: open, covering plan and period, largest discount
         ->and($service->openFor($learner, 'winback', $now))->toBeNull()
         ->and($service->openFor($learner, 'campaign', $now)?->discount_pct)->toBe(10);
 });
+
+it('picks the same offer per period in one query as applicableFor() does one by one', function (): void {
+    $service = app(OfferService::class);
+    $learner = Learner::factory()->create();
+    $now = CarbonImmutable::now();
+    $kind = 0;
+    $make = function (array $attrs) use ($learner, &$kind): Offer {
+        // The partial unique index allows one unredeemed offer per (learner, kind): a kind each.
+        return Offer::factory()->create($attrs + ['learner_id' => $learner->id, 'kind' => 'k'.++$kind]);
+    };
+
+    $make(['plan' => null, 'period' => null, 'discount_pct' => 10]);
+    $make(['plan' => 'pro', 'period' => 'month', 'discount_pct' => 20]);
+    $make(['plan' => 'pro', 'period' => 'year', 'discount_pct' => 25]);
+    $make(['plan' => 'pro', 'period' => 'year', 'discount_pct' => 25]); // tie: the older id wins
+    $make(['plan' => 'team', 'period' => null, 'discount_pct' => 90]); // another plan
+    $make(['plan' => null, 'period' => 'quarter', 'discount_pct' => 40, 'expires_at' => $now->subMinute()]); // expired
+    $make(['plan' => null, 'period' => 'quarter', 'discount_pct' => 50, 'redeemed_at' => $now->subDay()]); // redeemed
+
+    $periods = ['month', 'quarter', 'year', 'week'];
+    $batch = $service->applicableForPeriods($learner, Plan::Pro, $periods, $now);
+
+    expect(array_keys($batch))->toBe($periods);
+    foreach ($periods as $period) {
+        expect($batch[$period]?->id)->toBe($service->applicableFor($learner, Plan::Pro, $period, $now)?->id);
+    }
+    expect($batch['month']?->discount_pct)->toBe(20)
+        ->and($batch['quarter']?->discount_pct)->toBe(10)
+        ->and($batch['year']?->discount_pct)->toBe(25);
+
+    $none = $service->applicableForPeriods(Learner::factory()->create(), Plan::Pro, $periods, $now);
+    expect(array_filter($none))->toBe([]);
+});

@@ -27,6 +27,7 @@ use App\Models\CupDuel;
 use App\Models\CupMessage;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -54,6 +55,7 @@ use Illuminate\Support\Facades\Log;
  *
  * No lock is held across the call to Telegram: the claim is its own statement.
  */
+#[Scoped]
 final class CupOutbox
 {
     /** Definite refusals of Telegram after which a row is given up (`failed`). */

@@ -16,6 +16,7 @@ use App\Domain\Engagement\Enums\FriendshipStatus;
 use App\Models\Cup;
 use App\Models\CupDuel;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
  *
  * @phpstan-type Availability array{day: int|null, can_challenge: bool, rated_available: bool, challenges_left: int, open_duel_id: int|null}
  */
+#[Scoped]
 final class CupDuelReader
 {
     /** The rows of one list at most: open ones ≤ one per participant, mine of a day ≤ `daily_challenges` + the accepted. */

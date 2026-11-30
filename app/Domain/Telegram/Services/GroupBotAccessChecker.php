@@ -9,6 +9,7 @@ use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
 use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Log;
  * again when a center links it costs one Bot API call, and `my_chat_member` (MyChatMemberHandler) drops the entry the moment the
  * status changes.
  */
+#[Scoped]
 final class GroupBotAccessChecker
 {
     private const ADMIN_STATUSES = ['administrator', 'creator'];

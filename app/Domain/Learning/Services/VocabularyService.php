@@ -17,6 +17,7 @@ use App\Models\Learner;
 use App\Models\Word;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ use stdClass;
  * translations of the page through {@see WordTranslationResolver} (cached per word). No cache of the list: personal, changed by every
  * grade, and cheap (docs/19 §3).
  */
+#[Scoped]
 final class VocabularyService
 {
     public const FILTERS = ['all', 'weak', 'strong'];

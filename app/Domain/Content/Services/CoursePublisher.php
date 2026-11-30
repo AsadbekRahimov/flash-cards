@@ -12,6 +12,7 @@ use App\Models\Lesson;
 use App\Models\User;
 use App\Models\Word;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
  * published is never re-checked, and the learner sees the ru fallback where
  * uz is missing (WordTranslationResolver).
  */
+#[Scoped]
 final class CoursePublisher
 {
     public const DRAFT = 'draft';

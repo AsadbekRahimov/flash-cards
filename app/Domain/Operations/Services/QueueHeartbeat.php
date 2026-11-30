@@ -6,6 +6,7 @@ namespace App\Domain\Operations\Services;
 
 use App\Jobs\QueueHeartbeatJob;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\Repository;
 
 /**
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Cache\Repository;
  * by the scheduler) writes it when a worker actually picks the job up, {@see ReadinessProbe}
  * reads it. A stopped worker or a queue stuck behind a backlog leaves the marker stale.
  */
+#[Scoped]
 final class QueueHeartbeat
 {
     public const KEY_PREFIX = 'queue:heartbeat:';

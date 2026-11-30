@@ -17,6 +17,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
 use App\Models\Battle;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Collection;
  * paywall opens on the tap). A learner without access (`off`, `not_in_pilot`) gets 403 `practice_unavailable`. `limits` -
  * the Free limits of the day (docs/18 G1, one statement; `null` for Pro and behind the paywall).
  */
+#[Scoped]
 final class PracticeHubService
 {
     public function __construct(

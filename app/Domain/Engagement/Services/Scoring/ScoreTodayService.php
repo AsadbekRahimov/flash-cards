@@ -13,6 +13,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Domain\Learning\DTO\ScoreDayCount;
 use App\Domain\Operations\Support\ScalarBatch;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\DB;
  * Nothing is added outside `live` (no statement, no subquery): `off` and `shadow` show nothing, and neither does a day whose two counts
  * are still on v1 (`live` before the start).
  */
+#[Scoped]
 final class ScoreTodayService
 {
     private const DAY_COLUMNS = ['week_version', 'week_category', 'week_points', 'week_new', 'week_review', 'month_version', 'month_category', 'month_points', 'month_new', 'month_review'];

@@ -21,6 +21,7 @@ use App\Models\Course;
 use App\Models\Friendship;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Nothing here writes. The statements of the map do not grow with the lessons and the friends (GameMapTest: the budget).
  */
+#[Scoped]
 final class MapService
 {
     public function __construct(

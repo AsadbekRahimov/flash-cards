@@ -170,6 +170,8 @@ it('goes on after a Bot API failure or a 403 of one member and keeps the failed 
     $telegram->shouldReceive('sendWebAppButton')->once()->andThrow(new TelegramForbiddenException(TelegramForbiddenException::REASON_BOT_BLOCKED));
     $telegram->shouldReceive('sendWebAppButton')->once();
     $this->app->instance(TelegramClient::class, $telegram);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    $this->app->forgetScopedInstances();
     $this->travelTo(CarbonImmutable::parse('2026-10-25 19:10:00', 'UTC'));
     $next = LeagueWeek::factory()->startingOn('2026-10-19')->closed()->create(['closed_at' => CarbonImmutable::parse('2026-10-25 19:05:00', 'UTC')]);
     $d = lrMember(Learner::factory()->create(), 0, 'stayed', week: $next);
@@ -249,6 +251,8 @@ it('judges the members who need no message before it takes a slot, so they do no
     // ONE slot in this second. Spent on a member who is skipped anyway, the one who needs the DM would be left without.
     $limiter = new TelegramMessageRateLimiter(globalPerSecond: 1);
     $this->app->instance(TelegramMessageRateLimiter::class, $limiter);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    $this->app->forgetScopedInstances();
 
     expect(app(LeagueResultSender::class)->sendBatch($ids, 30))->toBe(['sent' => 1, 'skipped' => 5, 'forbidden' => 0, 'failed' => 0, 'remaining' => []])
         ->and(array_column($this->tg->sent, 'chat_id'))->toBe([777_101, 777_105])

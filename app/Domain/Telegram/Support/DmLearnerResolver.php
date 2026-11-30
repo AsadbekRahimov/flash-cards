@@ -9,6 +9,7 @@ use App\Domain\Telegram\Services\DmReachability;
 use App\Models\Learner;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Turns the sender of a private-chat update into a learner. Writing to the bot is the person's
@@ -20,6 +21,7 @@ use Carbon\CarbonImmutable;
  * A staff member is not a learner here ({@see isStaff()}): no learner row is created for them and the learner-facing
  * handlers stay silent, so they never end up in the onboarding.
  */
+#[Scoped]
 final class DmLearnerResolver
 {
     public function __construct(

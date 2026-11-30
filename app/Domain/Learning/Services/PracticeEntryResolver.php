@@ -10,6 +10,7 @@ use App\Domain\Practice\Services\PracticeAccess;
 use App\Models\Course;
 use App\Models\Learner;
 use App\Models\TrainingSession;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The entry to the practice that the end of a training session offers (docs/16 §11.1, `practice_entry` of
@@ -34,6 +35,7 @@ use App\Models\TrainingSession;
  * without enough material is explained by the hub itself ("Not enough material", "Learn the lesson"). The price of the decision
  * is ONE query (the lesson with its course, or the course of the review) beyond what `finish` already does.
  */
+#[Scoped]
 final class PracticeEntryResolver
 {
     public function __construct(

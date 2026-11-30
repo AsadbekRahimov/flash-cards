@@ -21,6 +21,7 @@ use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\NotificationLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -46,6 +47,7 @@ use Illuminate\Support\Facades\Log;
  * definite refusal (a 429 included) removes it and is rethrown - {@see ThrottleTelegramOutbound} puts the job back for `retry_after`
  * on a 429; a timeout / 5xx keeps it (better missed than sent twice).
  */
+#[Scoped]
 final class LessonNudgeSender
 {
     public const NOTIFICATION_TYPE = 'lesson_nudge';

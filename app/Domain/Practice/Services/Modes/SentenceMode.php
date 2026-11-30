@@ -20,6 +20,7 @@ use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\PracticeTextNormalizer;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Build the sentence" (docs/15 §3.2, docs/16 §5.3): the learner sees the meaning of a sentence in their language and the English
@@ -41,6 +42,7 @@ use App\Models\Learner;
  *
  * @phpstan-type SentenceTask array{item_id: int, version_id: int, fragments: list<string>, sequences: list<list<int>>, prompt: array<string, string>, explanation: array<string, string>, display: string|null}
  */
+#[Scoped]
 final class SentenceMode implements PracticeModeHandler
 {
     /** How often the shown order is redrawn while it spells an allowed sentence (a task of two words may allow both orders). */

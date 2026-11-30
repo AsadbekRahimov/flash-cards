@@ -11,6 +11,7 @@ use App\Domain\Learners\Enums\ReminderQuizStatus;
 use App\Domain\Learning\Services\LearnerStatsService;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Cache;
  * second event — the caller edits the message again, which is how a lost edit heals. A token that is not the state's
  * (an old question, a forwarded message, a made-up button), a missing or expired state: `Expired`, nothing changes.
  */
+#[Scoped]
 final class ReminderQuizAnswerService
 {
     public function __construct(

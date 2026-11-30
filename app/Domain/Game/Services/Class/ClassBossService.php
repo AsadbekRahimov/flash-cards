@@ -16,6 +16,7 @@ use App\Domain\Practice\DTO\LocaleSet;
 use App\Models\GameRun;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The fight with the boss of a class (docs/18 §12.11, G2.9a): a run `class_boss` on the words fixed in the caravan at its start
@@ -24,6 +25,7 @@ use Carbon\CarbonImmutable;
  * `boss_defeated_at` are {@see ClassCaravanService::contribute()}'s, inside the finish. The fight costs no free run and no ticket
  * (`GameLimits` counts `stop` and `boss` only). A service of its own, so that RunService -> ClassCaravanService -> RunService is no cycle.
  */
+#[Scoped]
 final class ClassBossService
 {
     public function __construct(

@@ -8,6 +8,7 @@ use App\Domain\Learning\DTO\SchedulerMetrics;
 use App\Domain\Learning\Enums\SchedulerKind;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  *  - D7 retention per bucket (`learners.scheduler`, NULL = the config default): learners created
  *    between WINDOW_DAYS and 7 days ago who graded a card 7 or more days after their creation.
  */
+#[Scoped]
 final class SchedulerMetricsService
 {
     public const WINDOW_DAYS = 28;

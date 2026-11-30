@@ -35,6 +35,7 @@ use App\Models\CupParticipant;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -74,6 +75,7 @@ use Throwable;
  * transactions of a battle never take a lock of the cup: its end only queues the job after the commit. Telegram is asked before any
  * transaction.
  */
+#[Scoped]
 final class CupDuelService
 {
     public function __construct(

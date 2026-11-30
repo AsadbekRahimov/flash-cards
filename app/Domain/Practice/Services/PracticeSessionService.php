@@ -31,6 +31,7 @@ use App\Models\Learner;
 use App\Models\PracticeAttempt;
 use App\Models\PracticeSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,7 @@ use LogicException;
  * @phpstan-type ActiveLesson array{stage: int|null, number: int|null, title: string|null}
  * @phpstan-type ActiveSummary array{id: int, mode: string, course: string, course_title: string, lesson_id: int|null, lesson: ActiveLesson|null, progress: array{done: int, total: int}}
  */
+#[Scoped]
 final class PracticeSessionService
 {
     /** `deadline_at` is compared to a bound written with its milliseconds (a date binding would drop them). */

@@ -8,10 +8,12 @@ use App\Models\Payment;
 use App\Models\PaymentOrder;
 use App\Models\ProviderTransaction;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Numbers for the admin dashboard widgets (docs/13 §11 2A.7). Read-only aggregates over the ledger.
  */
+#[Scoped]
 final class BillingReportService
 {
     /** Currencies shown even when there was no money in them, in this order. */

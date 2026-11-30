@@ -20,6 +20,7 @@ use App\Jobs\SendPollBatchJob;
 use App\Models\Poll;
 use App\Models\PollOption;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -56,6 +57,7 @@ use RuntimeException;
  * The status literals in the SQL are constants on purpose (never bindings): the planner proves the predicate of the partial index
  * from them even under a generic plan.
  */
+#[Scoped]
 final class PollDeliverySender
 {
     public function __construct(

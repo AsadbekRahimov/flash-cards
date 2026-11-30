@@ -9,6 +9,7 @@ use App\Domain\Analytics\Services\ProductEventRecorder;
 use App\Domain\Engagement\Enums\ScoreCategory;
 use App\Domain\Learners\Support\StoredDate;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * run - by hand, after a crash, a parallel one - writes nothing. The check reads `product_events` by the index `(name, occurred_at)`:
  * one row of this name a day, no index of its own is needed (EXPLAIN in docs/32 §12.8).
  */
+#[Scoped]
 final class ScoreDayReport
 {
     public function __construct(

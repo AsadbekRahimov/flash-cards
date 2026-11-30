@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -59,6 +60,7 @@ use stdClass;
  * pure cache ({@see WidgetCache}, docs/19 §3); on read every number is cast back ({@see coerce()}) because Redis hands a
  * top-level number over as a string.
  */
+#[Scoped]
 final class RetentionReportService
 {
     /** Weeks run Monday-Sunday in this zone (the product's home calendar), whatever zone a learner has. */

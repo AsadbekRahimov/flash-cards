@@ -11,6 +11,7 @@ use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ use Throwable;
  * Since 2B.1 the sponsored Pro comes from the seat, not from the group row, but
  * the cached entitlement is still dropped on every real change (docs/12 §5.2).
  */
+#[Scoped]
 final class GroupMembershipService
 {
     public const ACTIVE = 'active';

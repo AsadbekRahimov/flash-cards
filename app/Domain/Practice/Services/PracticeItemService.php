@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -61,6 +62,7 @@ use InvalidArgumentException;
  * rule 12), then the tasks, the versions, the words and the audit trail. A new version of a dictation is queued for voicing
  * by PracticeAudioService::schedule (a job after the commit).
  */
+#[Scoped]
 final class PracticeItemService
 {
     public const ACTION_REVIEWED = 'practice_item.reviewed';

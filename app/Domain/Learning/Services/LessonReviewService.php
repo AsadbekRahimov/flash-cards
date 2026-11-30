@@ -39,6 +39,7 @@ use App\Models\TrainingSession;
 use App\Models\Word;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -75,6 +76,7 @@ use Illuminate\Support\Facades\DB;
  * the same card back until it is answered; an answer must carry the token of the card on screen, so a replay (the token is spent with
  * the answer) or an answer of a card replaced in another tab is 409 `card_not_due`, nothing counted.
  */
+#[Scoped]
 final class LessonReviewService
 {
     public function __construct(

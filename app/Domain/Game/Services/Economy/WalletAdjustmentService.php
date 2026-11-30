@@ -12,6 +12,7 @@ use App\Domain\Game\Exceptions\GameException;
 use App\Models\AuditLog;
 use App\Models\Learner;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * entry has its record and a repeat of the same record can not move the coins twice. A refused debit (not enough coins) leaves the
  * record, marked `rejected`, and no entry: the balance never goes below zero ({@see WalletService::debit()}).
  */
+#[Scoped]
 final class WalletAdjustmentService
 {
     public const ACTION = 'game.coins_adjusted';

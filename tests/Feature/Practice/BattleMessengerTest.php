@@ -205,6 +205,8 @@ it('closes the DM of a recipient on a Telegram 403 - the marker goes (nothing wa
     $mock = Mockery::mock(TelegramClient::class);
     $mock->shouldReceive('sendWebAppButton')->once()->andThrow(new TelegramForbiddenException(TelegramForbiddenException::REASON_BOT_BLOCKED));
     $this->app->instance(TelegramClient::class, $mock);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    $this->app->forgetScopedInstances();
 
     battleDm($battle->id);
 
@@ -217,6 +219,7 @@ it('closes the DM of a recipient on a Telegram 403 - the marker goes (nothing wa
     // The person writes to the bot: the DM is open again and the invitation, still open, is announced.
     $friend->forceFill(['dm_blocked_at' => null])->save();
     $this->app->instance(TelegramClient::class, $this->tg);
+    $this->app->forgetScopedInstances();
     battleDm($battle->id);
 
     expect($this->tg->sent)->toHaveCount(1)

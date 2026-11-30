@@ -15,6 +15,7 @@ use App\Models\ClassCaravan;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Log;
  * The announcement goes through {@see GroupSessionAnnouncer}: if Telegram definitely refused it nobody in the class can see the caravan,
  * so it is withdrawn (canceled) and the teacher is told, and a retry of the command works instead of answering "already in the way".
  */
+#[Scoped]
 final class ClassCaravanMessenger
 {
     public function __construct(

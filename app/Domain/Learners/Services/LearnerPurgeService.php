@@ -22,6 +22,7 @@ use App\Models\OrganizationMember;
 use App\Models\Payment;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +46,7 @@ use Throwable;
  * a transaction of its own after a `SELECT … FOR UPDATE` that re-checks the due date — a learner who came back
  * (`LearnerRegistrar` restores by their own `/start` / `/auth`) between the pick and the lock is left alone.
  */
+#[Scoped]
 final class LearnerPurgeService
 {
     public const LOCK_KEY = 'learners:purge';

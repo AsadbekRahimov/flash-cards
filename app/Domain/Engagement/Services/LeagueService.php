@@ -29,6 +29,7 @@ use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -74,6 +75,7 @@ use Throwable;
  *
  * @phpstan-import-type LeagueStandingArray from LeagueStanding
  */
+#[Scoped]
 final class LeagueService
 {
     public const OPT_OUT_META = 'leagues_opt_out';

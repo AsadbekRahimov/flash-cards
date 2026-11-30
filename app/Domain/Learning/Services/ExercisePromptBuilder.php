@@ -14,6 +14,7 @@ use App\Domain\Learning\Enums\ExerciseType;
 use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -39,6 +40,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Spelling and gap-fill prompts never depend on the database beyond the word and the example the card shows
  * (docs/06 §12.4); their type is what the server recomputes on `POST /review` (ExerciseSelector).
  */
+#[Scoped]
 final class ExercisePromptBuilder
 {
     public const OPTIONS = 4;

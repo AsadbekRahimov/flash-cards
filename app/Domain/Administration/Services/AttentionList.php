@@ -11,6 +11,7 @@ use App\Domain\Content\Services\TtsUsageStats;
 use App\Domain\Learners\Services\ReminderExperiment;
 use App\Domain\Organizations\Services\OrgActivationStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * «Требуют внимания» of the dashboard of `/admin`: what someone should look at today, from figures the dashboard already keeps —
@@ -34,6 +35,7 @@ use Carbon\CarbonImmutable;
  *
  * @phpstan-type Item array{kind: string, level: string, id: int|null, name: string|null, state: string|null, count: int, value: float|int|null, total: int|null}
  */
+#[Scoped]
 final class AttentionList
 {
     public const LEVEL_DANGER = 'danger';

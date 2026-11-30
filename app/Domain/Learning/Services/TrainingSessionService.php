@@ -25,6 +25,7 @@ use App\Models\TelegramGroup;
 use App\Models\TrainingSession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -53,6 +54,7 @@ use Throwable;
  * today (as `finished` when completed, else `expired`, like the scheduler would). A round of today with cards left goes on.
  * The scheduler closes a completed session as `finished` too, so the retention report does not count it as abandoned.
  */
+#[Scoped]
 final class TrainingSessionService
 {
     public function __construct(

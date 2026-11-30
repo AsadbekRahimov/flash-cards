@@ -26,6 +26,7 @@ use App\Models\Payment;
 use App\Models\PaymentOrder;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -50,6 +51,7 @@ use Throwable;
  * sets `tier` / `seats_limit` and, after commit, `OrganizationMembershipService::reseat` seats the waitlist.
  * A lower tier unseats nobody — the page shows the excess (`overBy`) and new members wait.
  */
+#[Scoped]
 final class OrgBillingService
 {
     public const AUDIT_INVOICE_REQUESTED = 'organization.invoice_requested';

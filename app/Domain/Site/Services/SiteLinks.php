@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domain\Site\Services;
 
+use Illuminate\Container\Attributes\Scoped;
+
 /**
  * Links and contact details shown on the public site (landing / offer /
  * privacy). Everything comes from config; nothing is rendered when unset.
  */
+#[Scoped]
 final class SiteLinks
 {
     /** Telegram bot deep link, or null when the bot username is not configured / malformed. */

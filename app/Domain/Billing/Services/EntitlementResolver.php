@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\Subscription;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,7 @@ use Illuminate\Support\Facades\DB;
  * GroupMembershipService::join/leave, TelegramGroupObserver (organization_id /
  * status), OrganizationObserver (status) — docs/12 §5.2.
  */
+#[Scoped]
 final class EntitlementResolver
 {
     public const CACHE_KEY_PREFIX = 'entitlement:learner:';

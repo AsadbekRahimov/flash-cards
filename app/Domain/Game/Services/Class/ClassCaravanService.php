@@ -28,6 +28,7 @@ use App\Models\Subscription;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -50,6 +51,7 @@ use Throwable;
  *
  * The bot commands, the `/org` page, the API and the Mini App (G2.9b) and the admin resource (G2.11) are thin callers of this service.
  */
+#[Scoped]
 final class ClassCaravanService
 {
     /** The pure cache of the standings of an active caravan (docs/18 §12.12): arrays, 60 s, TTL only; a finished caravan reads the database. */

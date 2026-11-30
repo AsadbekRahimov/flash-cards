@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services\Tts;
 
 use App\Domain\Content\Contracts\SpeechSynthesizer;
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Log;
  * The endpoint, the sample rate and the connect timeout are constants, not settings: changing them changes the audio, which
  * needs a new `TTS_AUDIO_VERSION`.
  */
+#[Scoped]
 final class GoogleSpeechSynthesizer implements SpeechSynthesizer
 {
     public const ENDPOINT = 'https://texttospeech.googleapis.com/v1/text:synthesize';

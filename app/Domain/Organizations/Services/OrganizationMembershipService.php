@@ -30,6 +30,7 @@ use App\Models\Subscription;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,6 +63,7 @@ use Throwable;
  * Every real change drops the cached entitlement of the learners involved after commit and
  * raises the domain events (bot messages, the B2B -> B2C offer of 2B.7 hang on them).
  */
+#[Scoped]
 final class OrganizationMembershipService
 {
     public const AUDIT_MEMBER_ADDED = 'organization.member_added';

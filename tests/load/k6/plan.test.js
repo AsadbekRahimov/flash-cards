@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   allocateMix,
+  choosePair,
   burstKindPool,
   burstLearner,
   burstPool,
@@ -466,4 +467,20 @@ test('burstRosterProblem: a file too small for either kind is refused with the s
   // A short burst: every open its own learner, the file is enough when each kind has as many as its opens.
   assert.equal(burstRosterProblem(100, 0.2, 5, plannedOpens(5, '30s', '0'), 0.2), null);
   assert.match(burstRosterProblem(100, 0.2, 5, plannedOpens(5, '30s', '1m'), 0.2), /needs 61 and 241 .*TARGET_VUS=305/);
+});
+
+test('choosePair takes a left card not matched yet and a right card not taken yet', () => {
+  const left = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const right = [{ id: 10 }, { id: 20 }, { id: 30 }];
+  for (const random of [() => 0, () => 0.5, () => 0.999]) {
+    assert.deepEqual(choosePair(left, right, [[1, 10], [2, 30]], random), { left_id: 3, right_id: 20 });
+  }
+  assert.deepEqual(choosePair(left, right, [], () => 0), { left_id: 1, right_id: 10 });
+  assert.deepEqual(choosePair(left, right, undefined, () => 0.999), { left_id: 1, right_id: 30 });
+});
+
+test('choosePair falls back to any card when everything is taken', () => {
+  const left = [{ id: 1 }];
+  const right = [{ id: 10 }, { id: 20 }];
+  assert.deepEqual(choosePair(left, right, [[1, 10], [9, 20]], () => 0), { left_id: 1, right_id: 10 });
 });

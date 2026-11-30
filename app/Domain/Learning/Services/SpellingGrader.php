@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Learning\Services;
 
 use App\Domain\Learning\DTO\SpellingVerdict;
+use Illuminate\Container\Attributes\Scoped;
 use Normalizer;
 
 /**
@@ -17,6 +18,7 @@ use Normalizer;
  * 5–8 → one edit, ≥ 9 → two. Exact match → quality 5, within the tolerance → 4, otherwise 1
  * (a fail for SM-2: the card goes back to its learning steps).
  */
+#[Scoped]
 final class SpellingGrader
 {
     public const QUALITY_EXACT = 5;

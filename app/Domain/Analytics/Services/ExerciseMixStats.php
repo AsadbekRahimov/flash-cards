@@ -7,6 +7,7 @@ namespace App\Domain\Analytics\Services;
 use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Learning\Enums\ExerciseType;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB;
  * key); the rows are (language × format), a few dozen. Cached as an array of scalars ({@see WidgetCache},
  * `admin:widget:exercise_mix:v1:all`, fresh for {@see FRESH_SECONDS}).
  */
+#[Scoped]
 final class ExerciseMixStats
 {
     public const WIDGET = 'exercise_mix';

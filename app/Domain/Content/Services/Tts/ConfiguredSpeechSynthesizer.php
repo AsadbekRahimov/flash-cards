@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services\Tts;
 use App\Domain\Content\Contracts\SpeechSynthesizer;
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
 use App\Domain\Content\Services\WordAudioService;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Log;
  * The driver is compared without case and surrounding blanks. Unset (or blank): `http` when `TTS_SERVICE_URL` is set, else `null`
  * (installations from before the driver keep working).
  */
+#[Scoped]
 final class ConfiguredSpeechSynthesizer implements SpeechSynthesizer
 {
     public const DEEPGRAM = 'deepgram';

@@ -17,6 +17,7 @@ use App\Models\Friendship;
 use App\Models\LeagueMember;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -39,6 +40,7 @@ use Throwable;
  *
  * Deliberately not final: tests of the callers replace it with a double to fault it.
  */
+#[Scoped]
 class AchievementService
 {
     public function __construct(

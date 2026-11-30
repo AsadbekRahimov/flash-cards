@@ -703,6 +703,8 @@ it('rolls the grade back when the day aggregate cannot be written', function ():
     $flow = app(TrainingFlowService::class);
     $word = $flow->nextStep($session, $learner)->word;
 
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]); before the mock, which is Scoped too.
+    app()->forgetScopedInstances();
     $this->mock(DailyStatsService::class, function ($mock): void {
         $mock->shouldReceive('recordReview')->once()->andThrow(new RuntimeException('stats down'));
     });

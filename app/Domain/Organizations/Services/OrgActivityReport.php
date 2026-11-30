@@ -14,6 +14,7 @@ use App\Models\Organization;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
  *  - assignments  the center's assignments whose `due_at` falls into the period, for the learners who
  *    are still active in the assignment's group: `total` = result rows, `done` = completed ones.
  */
+#[Scoped]
 final class OrgActivityReport
 {
     public function __construct(private readonly OrgTenantScope $scope) {}

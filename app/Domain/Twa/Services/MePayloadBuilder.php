@@ -20,6 +20,7 @@ use App\Domain\Practice\Services\PracticeLimits;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * @phpstan-import-type SettingsPayload from LearnerSettingsService
@@ -37,6 +38,7 @@ use Carbon\CarbonImmutable;
  * evicting store ({@see MeProfileCache}, docs/19 K9); the stats are counted in one statement; the rest comes from the
  * learner's row and the config.
  */
+#[Scoped]
 final class MePayloadBuilder
 {
     public function __construct(

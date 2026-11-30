@@ -8,6 +8,7 @@ use App\Domain\Practice\Enums\PracticeMode;
 use App\Domain\Practice\Support\IsoTime;
 use App\Models\PracticeRecord;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * session is locked: the order of the locks is `practice_sessions` -> `practice_records` (docs/16 §9 rule 24) - nothing takes a record
  * first. A score that is not better than the best (or is 0) changes nothing.
  */
+#[Scoped]
 final class PracticeRecords
 {
     /**

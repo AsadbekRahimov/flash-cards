@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Telegram\Services;
 
+use Illuminate\Container\Attributes\Scoped;
+
+#[Scoped]
 final class TelegramKeyboardFactory
 {
     /**

@@ -22,6 +22,7 @@ use App\Models\OrganizationInvite;
 use App\Models\OrganizationMember;
 use App\Models\OrganizationMemberInvitation;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -44,6 +45,7 @@ use Illuminate\Support\Str;
  * The confirmation after "Join" is not sent here: joining raises OrganizationMemberJoined and its
  * listener sends the DM ({@see self::notifyJoined()}), the same one an administrator's "add" gets.
  */
+#[Scoped]
 final class OrganizationMessenger
 {
     public const PREFIX = 'org1';

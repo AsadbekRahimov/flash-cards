@@ -13,12 +13,14 @@ use App\Domain\Telegram\Support\TwaScreen;
 use App\Models\ExamSession;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Opens a group exam for a teacher and announces it in the group with the web-app button: the common tail of
  * `/start_exam <stage> <lesson> <minutes>` and of the last tap of the `/start_exam` picker. The rights of the teacher
  * are checked by {@see ExamSessionService::open()}; a refusal is explained to the group in its language.
  */
+#[Scoped]
 final class ExamLauncher
 {
     public function __construct(

@@ -24,6 +24,7 @@ use App\Models\Referral;
 use App\Models\ReferralMilestone;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,7 @@ use RuntimeException;
  * one transaction, and nothing here runs inside the grading transaction: `evaluate` is called after commit,
  * the writes of `link`/`evaluate` are single statements outside any learner lock.
  */
+#[Scoped]
 final class ReferralService
 {
     public const AUDIT_UNFLAGGED = 'referral.unflagged';

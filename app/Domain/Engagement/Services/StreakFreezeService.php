@@ -14,6 +14,7 @@ use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,6 +41,7 @@ use Illuminate\Support\Facades\DB;
  * full, and only a later Monday qualifies again — so neither repeated reads nor a timezone change
  * that moves "today" by a day can hand out a second refill for the same week.
  */
+#[Scoped]
 final class StreakFreezeService
 {
     public const FEATURE = 'streak.freeze';

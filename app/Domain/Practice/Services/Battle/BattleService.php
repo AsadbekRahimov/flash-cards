@@ -42,6 +42,7 @@ use App\Models\Learner;
 use App\Models\Lesson;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -69,6 +70,7 @@ use Throwable;
  * A refusal raised AFTER the lazy transition is returned out of the transaction and thrown after the commit, so the
  * transition is kept (the same net as PracticeSessionService).
  */
+#[Scoped]
 final class BattleService
 {
     public function __construct(

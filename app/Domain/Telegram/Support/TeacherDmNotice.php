@@ -6,12 +6,14 @@ namespace App\Domain\Telegram\Support;
 
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Telegram\Contracts\TelegramClient;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * A linked teacher is not a learner ({@see DmLearnerResolver::resolve()} returns null for them), so a learner command
  * (`/today`, `/settings`, `/invite`, `/pro`) has nothing to show them. Instead of silence they are told which commands are theirs.
  * Free text is NOT answered (LearnerDmHandler): that would be spam.
  */
+#[Scoped]
 final class TeacherDmNotice
 {
     public function __construct(

@@ -497,6 +497,8 @@ it('skips a blocked learner and one whose DMs are closed, and takes back the mar
     $telegram = Mockery::mock(TelegramClient::class);
     $telegram->shouldReceive('sendPhoto')->once()->andThrow(new TelegramForbiddenException(TelegramForbiddenException::REASON_BOT_BLOCKED));
     app()->instance(TelegramClient::class, $telegram);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     expect(app(GameCardSender::class)->sendBossCard($learner->id, $stage->id))->toBe('forbidden')
         ->and(NotificationLog::query()->count())->toBe(0)
         ->and($learner->fresh()?->dm_blocked_at)->not->toBeNull();

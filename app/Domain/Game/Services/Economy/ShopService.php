@@ -26,6 +26,7 @@ use App\Models\GameItem;
 use App\Models\GameProfile;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -47,6 +48,7 @@ use RuntimeException;
  * Wearing: only a cosmetic of that slot that he owns; `item_key = null` takes the slot off. The profile row is locked for it (alone: a
  * run's finish touches the same row with one UPDATE and waits for nothing else).
  */
+#[Scoped]
 final class ShopService
 {
     /** `details.reason` of `item_not_purchasable`. */

@@ -26,6 +26,7 @@ use App\Models\TelegramLinkToken;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DomainException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -51,6 +52,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Lookups bypass the panel's tenancy global scope on purpose: a group to be linked is, by definition, not yet the tenant's.
  */
+#[Scoped]
 final class OrgGroupLinkService
 {
     public const AUDIT_COURSE_CHANGED = 'organization.group_course_changed';

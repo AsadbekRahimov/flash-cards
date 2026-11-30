@@ -17,7 +17,7 @@
 // Run: `make load-test` (see docs/STAGING_PHASE2_CHECKLIST.md §7.3).
 import { check, fail } from 'k6';
 // `server_errors` and `rate_limited` (lib.js) are counted by get()/post() and checked in the thresholds below.
-import { BASE_URL, get, post, ok, think, json, learnerFor, sharedLearners, sharedTokenFileMeta } from './lib.js';
+import { BASE_URL, get, post, ok, think, json, learnerFor, pick, sharedLearners, sharedTokenFileMeta } from './lib.js';
 // browse() and the coverage Trend live in flows.js: one registration of `training_review_coverage` per script.
 import { browse, trainingCoverage as reviewCoverage } from './flows.js';
 import { plannedRunSeconds, requiredTokenSeconds } from './plan.js';
@@ -147,9 +147,13 @@ export default function (data) {
       word_id: card.word_id,
       time_spent_ms: 3000 + Math.floor(Math.random() * 3000),
       serve_token: card.serve_token,
+      exercise: card.prompt?.type || 'flash',
     };
+    const options = Array.isArray(card.prompt?.options) ? card.prompt.options : [];
     if (typed) {
       body.answer = 'test';
+    } else if (options.length > 0) {
+      body.answer = pick(options); // a card with options takes one of them: the server refuses a `quality` for it (422 quality_not_accepted)
     } else {
       body.quality = 3 + Math.floor(Math.random() * 3); // 3..5
     }

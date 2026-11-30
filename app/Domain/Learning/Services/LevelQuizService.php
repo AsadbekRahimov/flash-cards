@@ -22,6 +22,7 @@ use App\Models\LevelQuizResult as LevelQuizResultRow;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -46,6 +47,7 @@ use LogicException;
  * A quiz dropped early - fewer than `minAnswered()` answers (`readiness.quiz.min_answered_ratio` of the questions, rounded up) - is
  * written as practice too, whatever way it is closed: an accidental open does not take the counted place of the week.
  */
+#[Scoped]
 final class LevelQuizService
 {
     public function __construct(

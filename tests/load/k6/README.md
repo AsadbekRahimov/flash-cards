@@ -5,7 +5,7 @@
 
 | Файл | Что нагружает | Команда |
 |---|---|---|
-| `twa-hot-paths.js` | Главная, профиль, курсы, каталог, тренировка **со свежими** карточками (все flash) | `make load-test` |
+| `twa-hot-paths.js` | Главная, профиль, курсы, каталог, тренировка: flash-карточки и карточки с вариантами / вводом (отвечает `answer`, не `quality`) | `make load-test` |
 | `twa-training-mature.js` | тренировка со **зрелыми** карточками: meaning / reverse / audio (варианты с дистракторами строит сервер; ответ — один из вариантов), у Pro — ввод (spelling / gap-fill) | `make load-test-mature` |
 | `game-caravan.js` | игра «Караван»: карта, старт забега, ответы до конца, итог | `make load-test-game` |
 | `practice-session.js` | практика: сессия одного режима (`PRACTICE_MODE`) от хаба до последнего ответа | `make load-test-practice` |
@@ -17,6 +17,9 @@
 | `plan.js`, `plan.test.js` | чистая арифметика без импортов k6: распределение смеси, диапазоны токенов, срок токенов, выбор токенов всплеска; тесты на Node | `make load-plan-test` |
 
 ## Подготовка (один раз на стенд, повторять по мере надобности)
+
+> Из Git Bash на Windows цели `make load-*` запускайте с `MSYS_NO_PATHCONV=1`: иначе MSYS переписывает путь внутри контейнера
+> (`/scripts/...`) в `C:/Program Files/Git/...` и команда не находит файл. Пример: `MSYS_NO_PATHCONV=1 make load-seed`.
 
 ```bash
 make load-tokens TARGET_VUS=1250      # тестовые ученики Load1..LoadN и их JWT (срок TOKENS_TTL, умолчание 7200 с) -> tests/load/k6/tokens.json (0600)

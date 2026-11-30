@@ -11,6 +11,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Course;
 use App\Models\Cup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  * next one, the same for everybody since the day is built once); a course with fewer than `days × round_tasks` such words cannot hold
  * a cup (422 `cup_material_unavailable` at the publication).
  */
+#[Scoped]
 final class CupWordPlanner
 {
     public function __construct(private readonly LocaleResolver $locales) {}

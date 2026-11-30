@@ -24,6 +24,7 @@ use App\Models\LearnerLexeme;
 use App\Models\LearnerScoreDay;
 use App\Models\ScoreCredit;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -65,6 +66,7 @@ use LogicException;
  * The rows are written with the query builder: `learner_lexemes` and `learner_score_days` change no indexed column on the hot path,
  * so their UPDATEs stay HOT (fillfactor 90 / 70).
  */
+#[Scoped]
 final class WordScoreService implements AnswerScoreRecorder
 {
     /** Slack on the scheduled due: a card asked a few seconds before its due (rounding, the clock of the client's queue) is on time. */

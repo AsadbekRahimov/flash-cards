@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Operations\Services;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\Repository;
 
 /**
  * Tiny liveness marker written by the scheduler every minute
  * (see routes/console.php) and read by {@see ReadinessProbe}.
  */
+#[Scoped]
 final class SchedulerHeartbeat
 {
     public const CACHE_KEY = 'ops:scheduler:heartbeat';

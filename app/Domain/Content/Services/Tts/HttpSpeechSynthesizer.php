@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services\Tts;
 
 use App\Domain\Content\Contracts\SpeechSynthesizer;
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Http;
  * answers the mp3), kept for local development. An empty URL is `tts_service_not_configured`, as before the driver existed.
  * The service is free: neither the pace limit nor the monthly character budget of the `google` driver apply (docs/26 §9.3).
  */
+#[Scoped]
 final class HttpSpeechSynthesizer implements SpeechSynthesizer
 {
     public function synthesize(string $text, string $voice): array

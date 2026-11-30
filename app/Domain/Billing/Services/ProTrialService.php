@@ -12,6 +12,7 @@ use App\Models\Learner;
 use App\Models\ProTrial;
 use App\Models\Subscription;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -41,6 +42,7 @@ use Throwable;
  * A failure never fails the registration ({@see offer()} reports and returns null); the marker stays, so the next
  * contact tries again.
  */
+#[Scoped]
 final class ProTrialService
 {
     /** `learners.meta` key: the row is eligible, the trial was not decided yet. */

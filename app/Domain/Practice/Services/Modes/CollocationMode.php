@@ -20,6 +20,7 @@ use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use App\Models\PracticeItemVersion;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 
@@ -44,6 +45,7 @@ use LogicException;
  * `project()` shows `id`, `kind`, `text` and the options (id, text) - nothing else. The review (`reveal()`) comes from the
  * SAME snapshot element as the grading, so the explanation can never contradict the verdict.
  */
+#[Scoped]
 final class CollocationMode implements PracticeModeHandler
 {
     /** The blank of the phrase: a task has exactly one. */

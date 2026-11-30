@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services;
 
 use App\Domain\Content\DTO\DeckParseResult;
 use App\Domain\Content\DTO\DeckRow;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 use Normalizer;
 
@@ -26,6 +27,7 @@ use Normalizer;
  *
  * Stateless: the same input always gives the same rows.
  */
+#[Scoped]
 final class DeckImportParser
 {
     public const FORMAT_LIST = 'list';

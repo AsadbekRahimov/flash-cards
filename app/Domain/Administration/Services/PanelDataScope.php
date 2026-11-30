@@ -14,6 +14,7 @@ use App\Models\TrainingReview;
 use App\Models\TrainingSession;
 use App\Models\User;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * `canViewExam()`) state the same rule; the per-record checks answer from the groups of the teacher, read once
  * per request ({@see PanelRequestMemo}), and from a relation the list query loaded — never with a query per row.
  */
+#[Scoped]
 final class PanelDataScope
 {
     public function __construct(private readonly PanelRequestMemo $memo) {}

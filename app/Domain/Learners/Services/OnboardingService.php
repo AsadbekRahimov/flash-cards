@@ -22,6 +22,7 @@ use App\Jobs\OfferPendingInvitesJob;
 use App\Models\Course;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,6 +51,7 @@ use Illuminate\Support\Facades\DB;
  * when reminders are off; the reminder scheduler keeps it up to date after each send
  * (docs/12 §7.5, task 1.5b).
  */
+#[Scoped]
 final class OnboardingService
 {
     public const DONE = 'done';

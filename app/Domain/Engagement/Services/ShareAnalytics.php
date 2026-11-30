@@ -8,6 +8,7 @@ use App\Domain\Analytics\Enums\ProductEventName;
 use App\Domain\Analytics\Services\ProductEventRecorder;
 use App\Domain\Engagement\Enums\ShareKind;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 
 /**
@@ -17,6 +18,7 @@ use InvalidArgumentException;
  * message through the bot (`share.fallback {reason, via: story}`). Analytics only - the client cannot be checked, so nothing else
  * depends on these rows (the "shared" marks of achievements and cities stay on their own routes).
  */
+#[Scoped]
 final class ShareAnalytics
 {
     public const EVENT_SENT = 'sent';

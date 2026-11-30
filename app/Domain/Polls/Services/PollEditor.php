@@ -14,6 +14,7 @@ use App\Models\PollOption;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
  * never from the uploader): the form checks the type and the size of the upload, this checks the stored file again (path, type by
  * its content, size).
  */
+#[Scoped]
 final class PollEditor
 {
     public const IMAGE_DISK = 'local';

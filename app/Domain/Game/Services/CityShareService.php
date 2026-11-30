@@ -10,12 +10,14 @@ use App\Domain\Game\Exceptions\GameException;
 use App\Models\GameCityProgress;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The mark "the learner opened the share dialog of the card of a city" (docs/18 §12.2, docs/04 A.18): `game_city_progress.shared_at`, set
  * once, with the event `game.city_shared`; a repeat changes nothing. Only a city whose boss the learner has beaten has a card: any other
  * stage (no row, a fight that was never won, someone else's row) is 404 `stage_not_found` - nothing says which of them it is.
  */
+#[Scoped]
 final class CityShareService
 {
     public function __construct(

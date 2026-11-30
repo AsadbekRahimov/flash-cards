@@ -18,6 +18,7 @@ use App\Models\CupParticipant;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,7 @@ use Illuminate\Support\Facades\DB;
  *
  * A group whose bot is out (`bot_status` left / kicked) is not asked at all: the cup is paused.
  */
+#[Scoped]
 final class CupMembershipGate
 {
     /** How long the time of a "left" event invalidates the reused answers asked before it (≥ lock + call + fresh_seconds). */

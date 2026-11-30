@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Game\Services;
 
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  * without an item - or with an id that is gone - is `null`. ALL the learners are read in ONE statement (the profile joined to the
  * item by the id inside the JSON), whatever their number is. Engagement does not know `game_items`: it asks here.
  */
+#[Scoped]
 final class FriendCosmetics
 {
     public function __construct(private readonly GameAccess $access) {}

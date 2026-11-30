@@ -8,6 +8,7 @@ use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Content\Services\Tts\ConfiguredSpeechSynthesizer;
 use App\Domain\Content\Services\Tts\DeepgramSpeechSynthesizer;
 use App\Domain\Content\Services\Tts\GoogleSpeechSynthesizer;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Queue\QueueManager;
 
 /**
@@ -20,6 +21,7 @@ use Illuminate\Queue\QueueManager;
  *    {@see DeepgramSpeechSynthesizer::haltCode()} with `TTS_DRIVER=deepgram`): the marker itself, one GET on the default store, not
  *    cached - it lives ten minutes and `audio:sample --clear-halt` drops it.
  */
+#[Scoped]
 final class TtsQueueStats
 {
     public const WIDGET = 'tts_queue';

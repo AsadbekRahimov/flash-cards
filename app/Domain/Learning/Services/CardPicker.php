@@ -18,6 +18,7 @@ use App\Models\TrainingSession;
 use App\Models\Word;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -79,6 +80,7 @@ use Illuminate\Support\Facades\DB;
  *   'learning' — inside minute-based (re)learning steps
  *   'due'      — graduated card scheduled in days
  */
+#[Scoped]
 final class CardPicker
 {
     public function __construct(

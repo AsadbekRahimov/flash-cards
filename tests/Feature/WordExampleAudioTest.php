@@ -76,6 +76,8 @@ function exSynth(?SpeechSynthesisException $error = null): object
         }
     };
     app()->instance(SpeechSynthesizer::class, $synth);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
 
     return $synth;
 }
@@ -373,6 +375,8 @@ it('queues no example of a new word of a learner\'s deck, a switched-off word or
     app(WordAudioScheduler::class)->wordCreated(exaWord('apple', 'An apple.', exLesson(Course::factory()->create(['owner_type' => 'learner']))));
     app(WordAudioScheduler::class)->wordCreated(exaWord('pear', 'A pear.', attrs: ['is_active' => false]));
     app()->instance(SpeechSynthesizer::class, new NullSpeechSynthesizer);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     app(WordAudioScheduler::class)->wordCreated(exaWord('plum', 'A plum.'));
 
     Queue::assertNothingPushed();
@@ -579,6 +583,8 @@ it('the reconciliation queues no example while TTS is not configured or the mont
 
     config(['twa.tts.monthly_char_limit' => 900_000]);
     app()->instance(SpeechSynthesizer::class, new NullSpeechSynthesizer);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     expect(app(WordAudioScheduler::class)->reconcile()['reason'])->toBe(WordAudioScheduler::SKIP_NOT_CONFIGURED);
 
     Queue::assertNothingPushed();

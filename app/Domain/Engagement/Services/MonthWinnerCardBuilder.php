@@ -7,6 +7,7 @@ namespace App\Domain\Engagement\Services;
 use App\Domain\Engagement\DTO\CardSpec;
 use App\Domain\Engagement\Enums\ScoreCategory;
 use App\Models\LeagueMonth;
+use Illuminate\Container\Attributes\Scoped;
 use RuntimeException;
 
 /**
@@ -18,6 +19,7 @@ use RuntimeException;
  * Never the learner's name: the picture is forwarded. Nothing else personal either, so one file serves every winner with the same
  * place, month, table and points (a tie on a prize place) in one language.
  */
+#[Scoped]
 final class MonthWinnerCardBuilder
 {
     public function __construct(private readonly AchievementCardRenderer $cards) {}

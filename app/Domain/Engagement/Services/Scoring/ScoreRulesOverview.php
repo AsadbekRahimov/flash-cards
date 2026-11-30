@@ -9,6 +9,7 @@ use App\Domain\Engagement\Services\MonthlyRatingService;
 use App\Models\LeagueMonth;
 use App\Models\LeagueWeek;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The word-points rules as the administrator reads them (docs/32 §6.1, §8.5, S15): the mode, the switch of the game, the retention
@@ -18,6 +19,7 @@ use Carbon\CarbonImmutable;
  * The configuration is in memory; the periods are the rows of the current week and month (two reads by their unique `starts_on`).
  * A period without a row yet shows the version it would get if it were created now ({@see ScoreRules::versionFor()}).
  */
+#[Scoped]
 final class ScoreRulesOverview
 {
     public function __construct(

@@ -8,6 +8,7 @@ use App\Domain\Engagement\DTO\LearnerLexemeBackfillReport;
 use App\Domain\Engagement\Enums\LexemeConfirmSource;
 use App\Domain\Learning\Enums\RepetitionState;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  *
  * The cards whose word has no lexeme (a deck word that matches nothing in the catalog) are counted and skipped.
  */
+#[Scoped]
 final class LearnerLexemeBackfill
 {
     public function __construct(private readonly ScoreRules $rules) {}

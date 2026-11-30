@@ -14,6 +14,7 @@ use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -38,6 +39,7 @@ use Throwable;
  * If step 3 fails after step 2 succeeded the money is already back while the ledger is not: it
  * is logged as an error (`billing.admin_refund_unrecorded`) and the retry must use `returnedByHand`.
  */
+#[Scoped]
 final class PaymentRefundService
 {
     public const EVENT_PREFIX = 'admin-refund:';

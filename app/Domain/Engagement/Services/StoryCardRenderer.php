@@ -8,6 +8,7 @@ use App\Domain\Engagement\DTO\CardSpec;
 use App\Domain\Engagement\Support\CardCanvas;
 use App\Domain\Engagement\Support\CardPalette;
 use GdImage;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -23,6 +24,7 @@ use RuntimeException;
  * `achievements:prune-cards` clears it. No personal data: the number of days of a series, never a name. Everything is drawn
  * inside the middle of the canvas: the UI of Telegram covers the top and the bottom of a story.
  */
+#[Scoped]
 final class StoryCardRenderer
 {
     use CardCanvas;

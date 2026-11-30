@@ -8,6 +8,7 @@ use App\Domain\Engagement\Enums\ReferralStatus;
 use App\Models\Referral;
 use App\Models\ReferralMilestone;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The milestones of one inviter for the admin panel (learner page → Referrals; docs/13 §7.1 "2C.9"): how many friends are
@@ -16,6 +17,7 @@ use Carbon\CarbonImmutable;
  *
  * @phpstan-type Reached array{milestone: int, days: int, reached_at: CarbonImmutable, granted_at: CarbonImmutable|null, skipped: string|null, until: CarbonImmutable|null}
  */
+#[Scoped]
 final class ReferralMilestoneReport
 {
     /** @return array{counted: int, reached: list<Reached>} */

@@ -8,6 +8,7 @@ use App\Domain\Billing\Services\EntitlementResolver;
 use App\Domain\Organizations\Services\OrganizationMembershipService;
 use App\Domain\Telegram\Handlers\ChatMigrationHandler;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -36,6 +37,7 @@ use Throwable;
  * A third party may insert the new chat id between our lock and our UPDATE (`MyChatMemberHandler::firstOrNew` does not lock):
  * the unique index refuses one of the two; we run the whole step once more and then see both rows.
  */
+#[Scoped]
 final class GroupChatMigrator
 {
     /** Tables whose rows of a group are its own history: a group row that has any of them is never merged away automatically. */

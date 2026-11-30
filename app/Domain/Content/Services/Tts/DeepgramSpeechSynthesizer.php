@@ -6,6 +6,7 @@ namespace App\Domain\Content\Services\Tts;
 
 use App\Domain\Content\Contracts\SpeechSynthesizer;
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\Log;
  * The voice is the model of Deepgram (`aura-2-thalia-en`). The endpoint and the connect timeout are constants; the bit rate is a
  * setting (`DEEPGRAM_TTS_BIT_RATE`), and changing it changes the audio, which needs a new `TTS_AUDIO_VERSION`.
  */
+#[Scoped]
 final class DeepgramSpeechSynthesizer implements SpeechSynthesizer
 {
     public const ENDPOINT = 'https://api.deepgram.com/v1/speak';

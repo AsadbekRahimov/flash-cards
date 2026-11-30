@@ -44,6 +44,7 @@ use App\Models\LeagueMonthScore;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -81,6 +82,7 @@ use Throwable;
  * @phpstan-import-type MonthlyStandingArray from MonthlyStanding
  * @phpstan-import-type BoardRowArray from BoardRow
  */
+#[Scoped]
 final class MonthlyRatingService
 {
     /** `v1` = arrays of {@see MonthlyStanding::toArray()} of a v1 month (one common table). */

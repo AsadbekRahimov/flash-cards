@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\TelegramLinkToken;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * Issuing is rate limited per user (`organizations.telegram_link.issue_per_10_minutes`); a new token of the same kind replaces the
  * user's live ones of that kind (a lost link cannot be used after "Get a new link").
  */
+#[Scoped]
 final class TelegramLinkTokens
 {
     public const TOKEN_LENGTH = 32;

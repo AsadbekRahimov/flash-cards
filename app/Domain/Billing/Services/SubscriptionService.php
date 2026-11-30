@@ -29,6 +29,7 @@ use App\Models\PromoCode;
 use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,7 @@ use Illuminate\Support\Facades\Log;
  * Every transition writes an audit record (when a human did it), a product
  * event and schedules the entitlement cache invalidation after commit.
  */
+#[Scoped]
 final class SubscriptionService
 {
     public const ACTION_GRANTED = 'subscription.granted';

@@ -13,6 +13,7 @@ use App\Domain\Engagement\Enums\ScoreSource;
 use App\Domain\Learners\Support\StoredDate;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * `null` outside `live`, for the review of a lesson (it gives no points, docs/06 §15), for a session without answers and when no count
  * of the session's days is on v2 (the old clients and the v1 periods keep the shape of before).
  */
+#[Scoped]
 final class SessionScoreService
 {
     public function __construct(

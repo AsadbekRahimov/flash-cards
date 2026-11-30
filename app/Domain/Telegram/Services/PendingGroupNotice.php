@@ -9,6 +9,7 @@ use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
 use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Log;
  * (`disabled`) is still silent. The commands are answered at most once an hour per group (a flag in the cache, so a
  * chatty group is not spammed); `/help` is an explicit question and always gets the answer, with the group number.
  */
+#[Scoped]
 final class PendingGroupNotice
 {
     private const FLAG_TTL_SECONDS = 3600;

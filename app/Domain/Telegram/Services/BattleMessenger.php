@@ -19,6 +19,7 @@ use App\Models\Battle;
 use App\Models\Learner;
 use App\Models\NotificationLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Log;
  * {@see SendBattleDmJob} calls {@see notify()}. The battle is read again - a state that no longer holds (declined, withdrawn,
  * taken, expired) is not announced - and so is the recipient: a learner who is blocked or whose DM is closed gets nothing.
  */
+#[Scoped]
 final class BattleMessenger
 {
     public const NOTIFICATION_TYPE = 'battle_dm';

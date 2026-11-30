@@ -7,6 +7,7 @@ namespace App\Domain\Practice\Services;
 use App\Models\AuditLog;
 use App\Models\Learner;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
  * transactions check on it (`FOR NO KEY UPDATE` on PostgreSQL, as SchedulerSwitchService), so two clicks cannot both log a
  * change and the learner's own requests are not held up.
  */
+#[Scoped]
 final class PracticePilotService
 {
     public const ACTION_CHANGED = 'learner.practice_pilot_changed';

@@ -11,6 +11,7 @@ use App\Domain\Game\Exceptions\GameException;
 use App\Models\GameCoinLedgerEntry;
 use App\Models\GameWallet;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
@@ -25,6 +26,7 @@ use RuntimeException;
  * run). One wallet per transaction, the learner's own. The row is made lazily: a locked read, then `insertOrIgnore` and the read
  * again when it is missing.
  */
+#[Scoped]
 final class WalletService
 {
     /**

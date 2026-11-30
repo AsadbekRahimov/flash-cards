@@ -28,6 +28,7 @@ use App\Models\GameStopProgress;
 use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
@@ -54,6 +55,7 @@ use Throwable;
  * own, reported and never a failed finish - like the hooks of DailyStatsService after a grade. The first win over the boss of a city
  * adds the event `game.boss_defeated`, the achievement `game_first_boss` and the card DM (G2.4).
  */
+#[Scoped]
 final class RunFinisher
 {
     public function __construct(

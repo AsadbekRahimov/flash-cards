@@ -15,6 +15,7 @@ use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Course;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Readiness to the level (docs/13 §8.5): the share of the active words of a course in the stage `known` or `mastered`
@@ -24,6 +25,7 @@ use Carbon\CarbonImmutable;
  *   percent     = floor(100 * learned / total), at most 100, 0 for a course without words
  *   in_progress = started - learned;  not_started = max(0, total - started);  known = learned - mastered
  */
+#[Scoped]
 final class LevelReadinessService
 {
     public function __construct(

@@ -19,6 +19,7 @@ use App\Models\Battle;
 use App\Models\Learner;
 use App\Models\PracticeSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -58,6 +59,7 @@ use Illuminate\Support\Facades\DB;
  * @phpstan-type LimitBlock array{limit: int, used: int, remaining: int, resets_at: string}
  * @phpstan-type LimitsBlock array{sessions: LimitBlock|null, battles: LimitBlock|null}
  */
+#[Scoped]
 final class PracticeLimits
 {
     public const KIND_SESSIONS = 'sessions';

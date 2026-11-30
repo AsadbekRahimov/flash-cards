@@ -9,6 +9,7 @@ use App\Domain\Game\DTO\RunState;
 use App\Domain\Game\Services\Tasks\TaskRegistry;
 use App\Domain\Practice\DTO\SnapshotElement;
 use App\Domain\Practice\Support\SeededShuffle;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * What the client sees of a task of the cup (docs/33 §5.2, §7.2): the game's own projection ({@see TaskRegistry} - no
@@ -16,6 +17,7 @@ use App\Domain\Practice\Support\SeededShuffle;
  * deterministic shuffle by `HMAC(day seed, participant, element)`, so a reload shows the same order and two participants of the same
  * day see the same options in different places. The ids of the options are the snapshot's, so grading does not change.
  */
+#[Scoped]
 final class CupProjection
 {
     public function __construct(private readonly TaskRegistry $tasks) {}

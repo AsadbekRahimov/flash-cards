@@ -11,12 +11,14 @@ use App\Models\ExamResult;
 use App\Models\ExamSession;
 use App\Models\Lesson;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Pure caches of the learning domain, all on the evicting store ({@see PureCache}): every value here is recomputed
  * from the database when it is missing, nothing decides anything by it alone.
  */
+#[Scoped]
 final class LearningCache
 {
     /** An hour: a documented exception of docs/19 §3 rule 5 (docs/19 §5.1) - a denominator of a progress bar, never a decision. */

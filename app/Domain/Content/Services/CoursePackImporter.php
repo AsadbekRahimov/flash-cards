@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services;
 use App\Domain\Content\DTO\CoursePackReport;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Course;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -18,6 +19,7 @@ use Throwable;
  * transaction of its own, so a broken file does not take the others with it, and a second run over the same pack is
  * idempotent (all words `skipped`). Trusted callers only (artisan): no policy is checked.
  */
+#[Scoped]
 final class CoursePackImporter
 {
     public const MANIFEST = 'course.json';

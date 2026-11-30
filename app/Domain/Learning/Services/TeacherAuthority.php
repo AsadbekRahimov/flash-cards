@@ -6,6 +6,7 @@ namespace App\Domain\Learning\Services;
 
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  * the account is active (`users.is_active`) AND is assigned to the group (`teacher_groups`).
  * The group's own status stays a separate check (it has its own error: group_inactive).
  */
+#[Scoped]
 class TeacherAuthority
 {
     public function canTeach(User $user, TelegramGroup $group): bool

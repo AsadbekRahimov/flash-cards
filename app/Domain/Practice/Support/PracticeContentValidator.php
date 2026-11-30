@@ -7,6 +7,7 @@ namespace App\Domain\Practice\Support;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Practice\Enums\PracticeItemType;
 use App\Domain\Practice\Exceptions\PracticeContentException;
+use Illuminate\Container\Attributes\Scoped;
 use Normalizer;
 
 /**
@@ -32,6 +33,7 @@ use Normalizer;
  * {@see canonical()} is the check at saving a version; {@see assertPublishable()} is the stricter one at publishing
  * ("П" rows of §4.5): the stored content again through the same rules, plus a text in EVERY language where one is required.
  */
+#[Scoped]
 final class PracticeContentValidator
 {
     public function __construct(private readonly LocaleResolver $locales) {}

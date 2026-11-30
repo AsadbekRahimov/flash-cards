@@ -9,6 +9,7 @@ use App\Domain\Learners\Support\StoredDate;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeZone;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -23,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  * sqlite and PostgreSQL agree. An array of scalars in the pure cache ({@see WidgetCache},
  * `admin:widget:weekly_activity:v1:all:<monday>`, fresh {@see FRESH_SECONDS}); numbers are cast back on read.
  */
+#[Scoped]
 final class WeeklyActivityStats
 {
     public const WIDGET = 'weekly_activity';

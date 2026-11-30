@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Poll;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * and one of its learners with the Pro test narrowed to the chunk - 3 statements per 1 000 rows, never the whole poll in memory.
  * Every export is written to the audit log ({@see record()}) before the first byte.
  */
+#[Scoped]
 final class PollResultsCsv
 {
     public const CHUNK = 1000;

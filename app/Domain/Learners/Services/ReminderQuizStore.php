@@ -7,6 +7,7 @@ namespace App\Domain\Learners\Services;
 use App\Domain\Learners\DTO\ReminderContent;
 use App\Domain\Learners\DTO\ReminderQuiz;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
  *   token, word_id, exercise (meaning|reverse), word, answer, options (list), correct (index), kind, due_count,
  *   sent_at, expires_at (unix), answered_at (?unix), picked (?index)
  */
+#[Scoped]
 final class ReminderQuizStore
 {
     public const KEY_PREFIX = 'reminders:quiz:v1:';

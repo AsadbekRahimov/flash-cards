@@ -10,6 +10,7 @@ use App\Models\ExamSession;
 use App\Models\Learner;
 use App\Models\TelegramGroup;
 use App\Models\TrainingSession;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Maps validated initData to a learner. Identity is the Telegram user alone:
@@ -18,6 +19,7 @@ use App\Models\TrainingSession;
  * session is decided on that session's routes (policies), never here — so
  * /auth has no 409 `session_context_required` any more.
  */
+#[Scoped]
 final class LearnerContextResolver
 {
     public function __construct(

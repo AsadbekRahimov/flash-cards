@@ -9,6 +9,7 @@ use App\Domain\Billing\Services\EntitlementResolver;
 use App\Domain\Operations\Support\PureCache;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The part of `GET /today` that changes only with the learner's version (docs/19 K10): the "Pro ran out" banner of their own
@@ -32,6 +33,7 @@ use Carbon\CarbonImmutable;
  *
  * @phpstan-type TodaySnapshot array{lapsed: array{provider: string, ended_at: string}|null, groups: bool, assignments: bool, until: string|null}
  */
+#[Scoped]
 final class TodayProfileCache
 {
     public const PREFIX = 'twa:today:v2:';

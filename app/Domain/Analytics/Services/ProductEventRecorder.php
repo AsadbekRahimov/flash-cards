@@ -9,6 +9,7 @@ use App\Models\Learner;
 use App\Models\ProductEvent;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -25,6 +26,7 @@ use Illuminate\Support\Str;
  *
  * Intentionally not `final` so tests can swap it with a Mockery double.
  */
+#[Scoped]
 class ProductEventRecorder
 {
     public const MAX_PROPS = 20;

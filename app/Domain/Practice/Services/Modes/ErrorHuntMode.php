@@ -22,6 +22,7 @@ use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use App\Models\PracticeItemVersion;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use LogicException;
 
@@ -43,6 +44,7 @@ use LogicException;
  * `{…, fixed, fixed_ok}`. The element is answered (and `correct_first` may grow) only at the final step: `GradeResult::$final` is false
  * after `locate`. The verdict of the element is `correct` only when both steps were right.
  */
+#[Scoped]
 final class ErrorHuntMode implements PracticeModeHandler
 {
     public function __construct(

@@ -9,12 +9,14 @@ use App\Domain\Analytics\Services\ProductEventRecorder;
 use App\Domain\Content\Services\CourseCatalogService;
 use App\Models\Course;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The learner's active course (`learners.active_course_id`, docs/12 §1.2): the course new words
  * come from. Only a course that is available to the learner — published and not private, or their own
  * deck — can be chosen; anything else behaves as if it did not exist.
  */
+#[Scoped]
 final class LearnerCourseService
 {
     public function __construct(

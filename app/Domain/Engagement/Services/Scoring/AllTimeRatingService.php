@@ -24,6 +24,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Models\Learner;
 use App\Models\LearnerScoreTotal;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Shown in `live` only ({@see ScoreTotalsService::visible()}); otherwise the answer is "not available".
  */
+#[Scoped]
 final class AllTimeRatingService
 {
     public function __construct(

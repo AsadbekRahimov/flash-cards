@@ -12,6 +12,7 @@ use App\Jobs\PostCupMessageJob;
 use App\Models\Cup;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\DB;
  * its group); with due cups + 1 the tables (the ones not cached), + 1 the decision of the days, + 1 the hashes of the cups to post
  * (`UPDATE … CASE id`), + 1 the rows of the outbox.
  */
+#[Scoped]
 final class CupSummaries
 {
     public function __construct(

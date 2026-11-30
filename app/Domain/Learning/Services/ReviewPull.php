@@ -6,6 +6,7 @@ namespace App\Domain\Learning\Services;
 
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The one formula of "bring the repetition closer" (docs/06 §5a, §14; docs/18 §12.4): ONE conditional UPDATE of the learner's own
@@ -19,6 +20,7 @@ use Carbon\CarbonImmutable;
  * it away, and a repeat finds nothing to move. The mistake of the game marks the word hard (`$markHard`); the round of hard words
  * does not - nothing failed, it only makes the chosen words due, so the ordinary path of a due card takes their answers.
  */
+#[Scoped]
 final class ReviewPull
 {
     /**

@@ -8,6 +8,7 @@ use App\Domain\Administration\Services\OrganizationGroupLinker;
 use App\Domain\Administration\Services\WidgetCache;
 use App\Models\Organization;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\DB;
  * organizations themselves (hundreds), the durations are worked out in PHP. The result is an array of scalars in the pure cache
  * ({@see WidgetCache}, `admin:widget:org_activation:v1:all`, fresh for {@see FRESH_SECONDS}).
  */
+#[Scoped]
 final class OrgActivationStats
 {
     public const WIDGET = 'org_activation';

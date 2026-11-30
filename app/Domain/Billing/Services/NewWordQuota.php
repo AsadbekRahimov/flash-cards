@@ -12,6 +12,7 @@ use App\Models\Learner;
 use App\Models\TrainingSession;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Builder;
  * `remaining()` is the same number for display (`/today`, `quota` of the training answers) without
  * any lock. `learner_daily_stats.new_words_count` is deliberately not used (docs/12 §1.6).
  */
+#[Scoped]
 final class NewWordQuota implements NewCardBudgetResolver
 {
     public function __construct(

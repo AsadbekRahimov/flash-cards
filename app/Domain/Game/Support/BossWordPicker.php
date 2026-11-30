@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Game\Support;
 
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * introduced to, the hardest for the CLASS first - how many learners find a word hard, the lapses, the misses of the game summed over
  * the members, then the mean easiness - fixed in `class_caravans.boss_snapshot_words` at the start of the caravan.
  */
+#[Scoped]
 final class BossWordPicker
 {
     /**

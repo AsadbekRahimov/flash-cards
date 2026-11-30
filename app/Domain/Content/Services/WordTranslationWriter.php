@@ -8,6 +8,7 @@ use App\Domain\Learning\Services\LearningCache;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Word;
 use App\Models\WordTranslation;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -18,6 +19,7 @@ use InvalidArgumentException;
  *
  * The importer has its own bulk path and does the same on its own.
  */
+#[Scoped]
 final class WordTranslationWriter
 {
     public function __construct(

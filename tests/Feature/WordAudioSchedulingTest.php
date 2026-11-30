@@ -304,6 +304,8 @@ it('queues nothing for an import into a learner\'s deck or while TTS is not conf
     Queue::assertNothingPushed();
 
     app()->instance(SpeechSynthesizer::class, new NullSpeechSynthesizer);
+    // A new request: the services of the previous one are forgotten (they are #[Scoped]).
+    app()->forgetScopedInstances();
     schedImport(Course::factory()->create(['slug' => 'english-a1']), [['word' => 'banana', 'translation' => 'банан']]);
     Queue::assertNothingPushed();
 });

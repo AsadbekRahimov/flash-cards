@@ -16,6 +16,7 @@ use App\Jobs\PregenerateWordAudioJob;
 use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -35,6 +36,7 @@ use Illuminate\Support\Collection;
  * `TTS_DRIVER=null` and nothing changes; the reconciliation voices the words once a driver is set). Readiness is the path alone,
  * the disk is not asked (docs/26 §9.5) - except for `audio:pregenerate`, which has always checked the file.
  */
+#[Scoped]
 final class WordAudioScheduler
 {
     /** Words read per chunk by the reconciliation and `audio:pregenerate`. */

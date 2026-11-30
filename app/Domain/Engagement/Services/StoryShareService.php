@@ -14,6 +14,7 @@ use App\Domain\Engagement\Exceptions\ShareException;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Models\Achievement;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -32,6 +33,7 @@ use Throwable;
  *   falls back to the message through the bot.
  * - **Analytics:** `share.prepared {kind, subject, via: story}` on every answer.
  */
+#[Scoped]
 final class StoryShareService
 {
     /** Telegram shows a story caption of up to 200 characters to users without Premium (docs/40 §2.4). */

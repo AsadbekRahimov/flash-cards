@@ -57,6 +57,7 @@ use App\Models\GameRun;
 use App\Models\GameRunAttempt;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -85,6 +86,7 @@ use Throwable;
  *
  * Idempotency: `(run_id, request_id)` is unique in `game_run_attempts`; a repeat answers the stored `result` and the view of now.
  */
+#[Scoped]
 final class RunService
 {
     /** The route of the clip of an element (docs/18 §12.8); the URL goes into the projection of `listen` and `dictation`. */

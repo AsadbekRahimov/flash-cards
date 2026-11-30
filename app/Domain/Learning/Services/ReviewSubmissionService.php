@@ -35,6 +35,7 @@ use App\Models\TrainingSession;
 use App\Models\Word;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -85,6 +86,7 @@ use Illuminate\Support\Facades\DB;
  * and must not be locked), the scheduler's UPDATE, the `training_reviews` INSERT (a plain insert: the row is not
  * read back), then DailyStatsService. Nothing of the SRS itself changed.
  */
+#[Scoped]
 final class ReviewSubmissionService
 {
     public const ANSWER_MAX_LENGTH = 100;

@@ -21,6 +21,7 @@ use App\Models\GameRun;
 use App\Models\Learner;
 use App\Models\Stage;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
  *   - the Free plan is {@see GameLimits}: the bosses of the first `boss_stages` cities only (403 `game_pro_required`), and the fight
  *     costs the free run of the day or a ticket like a stop (403 `game_limit_reached`; claimed in {@see RunService::open()}).
  */
+#[Scoped]
 final class BossService
 {
     public function __construct(

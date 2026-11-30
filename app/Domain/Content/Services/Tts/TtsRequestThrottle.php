@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Content\Services\Tts;
 
 use App\Domain\Content\Exceptions\SpeechSynthesisException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 
@@ -18,6 +19,7 @@ use Illuminate\Support\Sleep;
  * The limiter lives on the default cache store (`redis`, not evicting - docs/19 §3.10). The check and the hit are not one
  * atomic step: a soft limit for a quota, not for money (that is {@see TtsCharacterBudget}).
  */
+#[Scoped]
 final class TtsRequestThrottle
 {
     public const KEY = 'tts-google';

@@ -22,6 +22,7 @@ use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\PracticeTextNormalizer;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Listen and write" (docs/16 §4.3, §5.2, §7.2, §10): the learner hears a word or a phrase, writes it, and the server tells
@@ -48,6 +49,7 @@ use App\Models\Learner;
  * skip. The reveal of `grade()` is in the language of the first locale of the snapshot (solo: the learner's own); a battle that
  * shows the review to both players reads `translation` / `explanation` of the snapshot for the viewer's locale.
  */
+#[Scoped]
 final class DictationMode implements PracticeModeHandler, ReplaceableElements
 {
     public const SOURCE_PHRASE = 'phrase';

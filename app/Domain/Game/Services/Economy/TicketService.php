@@ -22,6 +22,7 @@ use App\Models\Learner;
 use App\Models\Referral;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
@@ -51,6 +52,7 @@ use RuntimeException;
  * the referrals grant nothing and touch no `game_*` table: a hidden feature writes no rows and no events, and nobody piles up tickets
  * before the launch. The administrator's grant is an explicit act and stays.
  */
+#[Scoped]
 final class TicketService
 {
     public const AUDIT_ADJUSTED = 'game.tickets_adjusted';

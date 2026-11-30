@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\PaymentOrder;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Log;
  * flight at the provider when its order was canceled: that money is honoured and the double
  * discount is logged (`billing.offer_double_discount`), never silently lost.
  */
+#[Scoped]
 final class OfferService
 {
     /** Smallest chargeable amount per currency in minor units (1 Star; 100 tiyin = 1 sum). */
@@ -75,6 +77,29 @@ final class OfferService
             ->first();
 
         return $offer;
+    }
+
+    /**
+     * The same choice as applicableFor() for several periods at once, from ONE query: the learner's
+     * open offers are loaded once and the best one per period is picked in PHP (largest discount,
+     * then the oldest). For read-only views (catalog); checkout still decides through applicableFor().
+     *
+     * @param  list<string>  $periods
+     * @return array<string, Offer|null> keyed by period
+     */
+    public function applicableForPeriods(Learner $learner, Plan $plan, array $periods, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+
+        /** @var Collection<int, Offer> $open */
+        $open = $this->openQuery($learner, $now)->orderByDesc('discount_pct')->orderBy('id')->get();
+
+        $result = [];
+        foreach ($periods as $period) {
+            $result[$period] = $open->first(fn (Offer $o): bool => $o->covers($plan->value, $period));
+        }
+
+        return $result;
     }
 
     /**

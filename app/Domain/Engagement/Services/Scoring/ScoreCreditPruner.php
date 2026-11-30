@@ -7,6 +7,7 @@ namespace App\Domain\Engagement\Services\Scoring;
 use App\Domain\Engagement\Enums\LeagueMonthStatus;
 use App\Domain\Engagement\Enums\ScorePeriod;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  * `(rating_day)` serves the range of the inner select (docs/32 §12.1, migration 2026_11_25_300101). Idempotent: the next run only
  * finds the days that aged since.
  */
+#[Scoped]
 final class ScoreCreditPruner
 {
     public function __construct(private readonly ScoreRules $rules) {}

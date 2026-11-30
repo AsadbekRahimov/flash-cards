@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Practice\Services\Modes;
 
 use App\Domain\Practice\Enums\PracticeMode;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
 
@@ -17,6 +18,7 @@ use LogicException;
  * The registry holds only the container and makes a handler when asked, so the services that a handler depends on
  * (PracticeMaterialService asks the registry for the availability of every mode) do not form a loop of constructors.
  */
+#[Scoped]
 final class ModeRegistry
 {
     public function __construct(private readonly Container $container) {}

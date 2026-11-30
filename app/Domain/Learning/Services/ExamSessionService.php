@@ -11,6 +11,7 @@ use App\Models\ExamSession;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  *   - At most ONE exam with status=open per group at any time.
  *   - Duration is clamped to 1..30 minutes.
  */
+#[Scoped]
 final class ExamSessionService
 {
     public const MIN_DURATION_MINUTES = 1;

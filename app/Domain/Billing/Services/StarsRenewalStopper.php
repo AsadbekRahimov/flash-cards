@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\Subscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -27,6 +28,7 @@ use Throwable;
  * A failure never breaks the refund: it is reported and logged (`billing.refund_autorenew_stop_failed`), the admin
  * cancels the subscription by hand (ADMIN_GUIDE).
  */
+#[Scoped]
 final class StarsRenewalStopper
 {
     public function __construct(

@@ -7,6 +7,7 @@ namespace App\Domain\Administration\Services;
 use App\Domain\Operations\Support\PureCache;
 use Closure;
 use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Cache;
  * overview of a center). The counter has no TTL and lives on the default, non-evicting store (docs/19 §4): were it evicted, the
  * version would fall back to a number an old entry may still carry.
  */
+#[Scoped]
 final class WidgetCache
 {
     /** Shape of the cached arrays: raise it when a widget changes what it stores, the old keys then just expire. */

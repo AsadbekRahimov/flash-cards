@@ -7,6 +7,7 @@ namespace App\Domain\Telegram\Services;
 use App\Domain\Telegram\Exceptions\TelegramForbiddenException;
 use App\Models\TelegramGroup;
 use App\Observers\TelegramGroupObserver;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Log;
  * does on `left` / `kicked`. A group already `disabled` is not written again. `bot_status` is left alone: it mirrors
  * `my_chat_member` only (docs/33 §2.1). The caller ends its job without an error and without its marker.
  */
+#[Scoped]
 final class GroupBotRemoval
 {
     /** @param string $source who found out (`leaderboard`, `class_caravan_summary`, …) - for the log */

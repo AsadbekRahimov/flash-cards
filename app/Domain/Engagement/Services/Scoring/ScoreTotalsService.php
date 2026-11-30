@@ -12,6 +12,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Domain\Operations\Support\PureCache;
 use App\Models\LearnerScoreTotal;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -57,6 +58,7 @@ use Throwable;
  * to a newer one). The stamp is the moment of the recompute's own read (the later of `$now` and the clock): a recompute that started
  * later always wins, whatever `$now` its caller carried.
  */
+#[Scoped]
 final class ScoreTotalsService
 {
     /** The default (never evicting) store: the start of the last scheduled run, a marker - not a cache (docs/19 §3 п. 10). */

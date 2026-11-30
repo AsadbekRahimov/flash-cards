@@ -21,6 +21,7 @@ use App\Domain\Operations\Support\ScalarBatch;
 use App\Models\Learner;
 use App\Models\TrainingSession;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -48,6 +49,7 @@ use Illuminate\Support\Facades\DB;
  * Lock order: `learners (FOR NO KEY UPDATE) -> training_sessions -> word_repetitions`. The transaction of a grade starts at
  * `training_sessions` and never takes `learners`, so there is no cycle.
  */
+#[Scoped]
 final class HardRoundService
 {
     public function __construct(

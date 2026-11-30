@@ -10,6 +10,7 @@ use App\Domain\Game\Enums\RunStatus;
 use App\Models\GameRun;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  * - the control of the study: the share of the right grades (`quality >= 3`) of `training_reviews` of the window, of the players
  *   (a run that ended `completed` or `failed` in the window) and of the other active learners. `null` = no grades at all.
  */
+#[Scoped]
 final class GameActivityStats
 {
     public const DAYS = 7;

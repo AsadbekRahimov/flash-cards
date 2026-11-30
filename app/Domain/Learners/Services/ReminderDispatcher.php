@@ -9,6 +9,7 @@ use App\Jobs\Middleware\ThrottleTelegramOutbound;
 use App\Jobs\SendLearnerReminderJob;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +56,7 @@ use InvalidArgumentException;
  * pointer at all: `DmReachability` clears `next_reminder_at` when it closes such a DM, and neither the
  * selection nor the backfill above gives it back while `dm_blocked_at` is set.
  */
+#[Scoped]
 final class ReminderDispatcher
 {
     /** The longest a job is held back to flatten the peak (see {@see delaySeconds()}). */

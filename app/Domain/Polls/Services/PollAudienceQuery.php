@@ -11,6 +11,7 @@ use App\Domain\Polls\Support\PollAudience;
 use App\Domain\Telegram\Services\DmReachability;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
  * to that range, as {@see ProEmojiService::visibleForMany()} narrows them to a page: one index range
  * per chunk instead of hashing every live subscription of the platform per chunk.
  */
+#[Scoped]
 final class PollAudienceQuery
 {
     /**

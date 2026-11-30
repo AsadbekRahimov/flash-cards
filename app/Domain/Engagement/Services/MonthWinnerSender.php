@@ -23,6 +23,7 @@ use App\Listeners\Engagement\SendMonthWinnerMessages;
 use App\Models\LeagueMonth;
 use App\Models\Learner;
 use App\Models\NotificationLog;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -57,6 +58,7 @@ use Throwable;
  * written for that winner, {@see TelegramOutboundBusyException} puts the listener back and the retry skips those already messaged.
  * A winner who is skipped (already messaged, unreachable) takes no slot.
  */
+#[Scoped]
 final class MonthWinnerSender
 {
     public const NOTIFICATION_TYPE = 'league_month_won';

@@ -6,11 +6,13 @@ namespace App\Domain\Organizations\Services;
 
 use App\Models\ExamSession;
 use App\Models\Organization;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * CSV of the results of one exam (`/org`): the format and the formula escaping of {@see OrgActivityReportCsv} (UTF-8 with BOM, `;`,
  * CRLF, a cell that starts a formula gets a `'`), headers in the cabinet's language (`org.exams.csv.*`). Names only, no Telegram ids.
  */
+#[Scoped]
 final class ExamResultsCsv
 {
     public function __construct(private readonly OrgActivityReportCsv $csv) {}

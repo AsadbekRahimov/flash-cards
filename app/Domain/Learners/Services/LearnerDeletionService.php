@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Learner;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -34,6 +35,7 @@ use Throwable;
  *
  * Idempotent: a second call (double tap, stale admin table row) finds no live row and returns false, no second audit.
  */
+#[Scoped]
 final class LearnerDeletionService
 {
     public const ACTION_DELETED = 'learner.deleted';

@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services;
 use App\Domain\Content\DTO\AudioDiskMigrationReport;
 use App\Models\Word;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -23,6 +24,7 @@ use RuntimeException;
  * already on the target and not empty is not copied again, so the command can be repeated after an error. Nothing in the
  * database changes: the path is the same on every disk, switching TTS_AUDIO_DISK is what makes the words use the copies.
  */
+#[Scoped]
 final class WordAudioDiskMigrator
 {
     private const int CHUNK = 500;

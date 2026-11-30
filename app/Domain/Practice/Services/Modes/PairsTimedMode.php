@@ -20,6 +20,7 @@ use App\Domain\Practice\Services\PracticeMaterialService;
 use App\Domain\Practice\Support\PairsPacker;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Pairs against the clock" (docs/15 §3.1, docs/16 §4.3a, §5.5a): the same board as {@see PairsMode} (one match at a time, the
@@ -42,6 +43,7 @@ use App\Models\Learner;
  *
  * @phpstan-import-type Candidate from PairsMode
  */
+#[Scoped]
 final class PairsTimedMode implements PracticeModeHandler
 {
     private const AVAILABILITY_SEED = 'practice.pairs_timed.availability';

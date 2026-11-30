@@ -18,6 +18,7 @@ use App\Models\OrganizationMemberInvitation;
 use App\Models\OrganizationUser;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  * (`canSee*`) are answered from memory and from relations already loaded by the list query — never with
  * a query of their own.
  */
+#[Scoped]
 final class OrgTenantScope
 {
     public function __construct(private readonly OrgRequestMemo $memo) {}

@@ -22,6 +22,7 @@ use App\Models\Cup;
 use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -40,6 +41,7 @@ use Throwable;
  * Statements of a card, a summary or a final: the table (1 cold, 0 warm) and the emoji (1 cold, 0 warm); none for the emoji of a table
  * without points, a proposal or a canceled card.
  */
+#[Scoped]
 final class CupCardRenderer
 {
     /** Rows of the table shown in the card and the summary; the rest is "…and N more". */

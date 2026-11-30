@@ -9,6 +9,7 @@ use App\Domain\Learning\Services\LearningCache;
 use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\Word;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
  * (The importer does the same on its own in its bulk path.) {@see refreshAll()} is the repair
  * for the figures that drifted anyway.
  */
+#[Scoped]
 final class LessonContentRefresher
 {
     public function __construct(

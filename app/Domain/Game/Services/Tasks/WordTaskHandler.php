@@ -18,6 +18,7 @@ use App\Domain\Practice\DTO\SnapshotElement;
 use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Support\OpaqueId;
 use App\Domain\Practice\Support\SeededShuffle;
+use Illuminate\Container\Attributes\Scoped;
 use InvalidArgumentException;
 
 /**
@@ -35,6 +36,7 @@ use InvalidArgumentException;
  * the word (`GapFillBuilder::forms`), a typo when it is within the tolerance of some form. `{skip: true}` is `skipped`. The hint
  * removes two wrong options, or opens the first two letters of the expected text.
  */
+#[Scoped]
 final class WordTaskHandler implements TaskHandler
 {
     public const DISTRACTORS = 3;

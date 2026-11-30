@@ -18,6 +18,7 @@ use App\Models\Lesson;
 use App\Models\Stage;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -45,6 +46,7 @@ use Illuminate\Support\Facades\DB;
  *   level with none (a level with none stops the walk); no level passed - A1. `course_slug` - the course of that level, as on the
  *   level screen; the client puts both into the `level` step ("your level is about …, you can change it").
  */
+#[Scoped]
 final class PlacementTestService
 {
     /** The levels asked, in order; C2 is never asked (its course is for learners who need no test). */

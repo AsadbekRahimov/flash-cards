@@ -21,6 +21,7 @@ use App\Domain\Practice\Support\PairsPacker;
 use App\Domain\Practice\Support\SeededShuffle;
 use App\Domain\Practice\Support\TranslationVariants;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * "Find the pairs" (docs/15 §3.1, docs/16 §4.3, §4.4, §5.5): the words of the learner in two columns, the English ones and their
@@ -47,6 +48,7 @@ use App\Models\Learner;
  *
  * @phpstan-type Candidate array{word: MaterialWord, text: string, labels: array<string, string>, keys: list<string>}
  */
+#[Scoped]
 final class PairsMode implements PracticeModeHandler
 {
     /** The hub and the options of a battle have no seed; any fixed one will do for laying the rounds out. */

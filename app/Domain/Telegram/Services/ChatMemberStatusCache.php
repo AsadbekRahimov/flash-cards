@@ -6,6 +6,7 @@ namespace App\Domain\Telegram\Services;
 
 use App\Domain\Operations\Support\PureCache;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Throwable;
 
 /**
@@ -26,6 +27,7 @@ use Throwable;
  * before the cache existed, and the failure is reported, not thrown (a Telegram update must not fail because `redis-cache` is
  * down). A failed Telegram call is never stored: the exception goes to the caller as it did.
  */
+#[Scoped]
 final class ChatMemberStatusCache
 {
     private const PREFIX = 'tg:member:v1:';

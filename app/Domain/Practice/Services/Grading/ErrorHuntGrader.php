@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Practice\Services\Grading;
 
 use App\Domain\Practice\Exceptions\PracticeException;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * Grades the two steps of a "find the mistake" element (docs/16 §5.7). Pure functions of the ids of the snapshot and the answer: the
@@ -18,6 +19,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
  *   `{token_id}` instead: 409 `step_not_current {step: fix}` (the word was found already: another tab, a lost answer); nothing: 422
  *   `invalid_answer_shape {expected: option_id}`.
  */
+#[Scoped]
 final class ErrorHuntGrader
 {
     /**

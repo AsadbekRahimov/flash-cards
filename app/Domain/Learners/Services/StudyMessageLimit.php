@@ -8,6 +8,7 @@ use App\Domain\Learners\Enums\ReminderKind;
 use App\Models\Learner;
 use App\Models\NotificationLog;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Support\Facades\Cache;
 
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
  * Reached = a row of any of {@see types()} since the earlier of the learner's local midnight and `now − min_interval_hours` (a floor
  * that also covers midnight and a changed reminder time).
  */
+#[Scoped]
 final class StudyMessageLimit
 {
     public function __construct(private readonly LearnerClock $clock) {}

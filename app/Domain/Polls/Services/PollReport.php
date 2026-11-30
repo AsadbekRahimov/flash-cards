@@ -10,6 +10,7 @@ use App\Domain\Polls\Enums\PollStatus;
 use App\Models\Course;
 use App\Models\Poll;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -27,6 +28,7 @@ use stdClass;
  * "who is Pro" sets of {@see PaidSubscriptionQuery} (the ids of the live paid subscriptions, a hash on the small side). A closed poll does not change any more: its breakdowns are kept in the pure cache
  * ({@see WidgetCache}, `admin:widget:poll_breakdowns:v1:all:<poll id>`, fresh for a day); an open one is counted on every view.
  */
+#[Scoped]
 final class PollReport
 {
     public const CACHE_WIDGET = 'poll_breakdowns';

@@ -11,6 +11,7 @@ use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\TelegramGroup;
 use App\Models\User;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
  * is not yet the tenant's — the whole point of linking it. Unlinking also takes the group away from the center's
  * staff (`teacher_groups`), in the same transaction, and puts a group the center's link had activated back to `pending`.
  */
+#[Scoped]
 final class OrganizationGroupLinker
 {
     public const ACTION_LINKED = 'organization.linked_group';

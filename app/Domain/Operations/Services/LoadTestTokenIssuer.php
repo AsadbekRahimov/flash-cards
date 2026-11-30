@@ -7,6 +7,7 @@ namespace App\Domain\Operations\Services;
 use App\Domain\Twa\Services\JwtService;
 use App\Models\Course;
 use App\Models\Learner;
+use Illuminate\Container\Attributes\Scoped;
 use RuntimeException;
 
 /**
@@ -17,6 +18,7 @@ use RuntimeException;
  * and `dm_blocked_at` (no reminders to the made-up IDs); a row with such an ID WITHOUT the mark is a real learner (Telegram IDs
  * around 8e9 exist) and is never touched: the whole run is refused before anything is written.
  */
+#[Scoped]
 final class LoadTestTokenIssuer
 {
     /** Distinct from the perf:seed range (7 000 000 000 + N). */

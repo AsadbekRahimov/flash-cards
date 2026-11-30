@@ -15,6 +15,7 @@ use App\Domain\Learners\Support\StoredDate;
 use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Expression;
@@ -81,6 +82,7 @@ use Throwable;
  * Deliberately not final: tests of DailyStatsService replace it with a double
  * to observe `onGoalMet`.
  */
+#[Scoped]
 class StreakService
 {
     private const MAX_ATTEMPTS = 3;

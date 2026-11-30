@@ -36,6 +36,7 @@ use App\Models\BattleAnswer;
 use App\Models\BattleParticipant;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ use Illuminate\Support\Facades\Route;
  * name. The reviews (`round`) come from the handler of the mode (`reveal`) and the stored answers - never before the round
  * is resolved.
  */
+#[Scoped]
 final class BattleReader
 {
     public const AUDIO_ROUTE = 'twa.practice.battles.audio';

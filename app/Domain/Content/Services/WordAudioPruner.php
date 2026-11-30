@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services;
 use App\Domain\Content\DTO\AudioPruneReport;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
@@ -24,6 +25,7 @@ use RuntimeException;
  * disk of the dictations. The age (`lastModified`, a HEAD on R2) is asked only for a file nobody points at. A database
  * without a single `audio_path` next to a non-empty directory is refused unless forced: the wrong database would empty it.
  */
+#[Scoped]
 final class WordAudioPruner
 {
     private const int CHUNK = 500;

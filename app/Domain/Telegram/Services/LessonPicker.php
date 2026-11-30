@@ -8,11 +8,13 @@ use App\Domain\Content\Services\CourseCatalogService;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Models\Lesson;
 use App\Models\TelegramGroup;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The menu of lessons a teacher picks from in a group (`/start_training`, `/start_exam`): one button per lesson of the
  * group's course, `callback_data` = `<prefix><stage>:<lesson>` (the prefix is the caller's, so each command has its own callback).
  */
+#[Scoped]
 final class LessonPicker
 {
     /** Max lessons shown in the picker keyboard. */

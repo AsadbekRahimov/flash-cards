@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\Word;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\DB;
  * public Livewire properties, so what arrives is not what the select shows; a forged size or page number would otherwise be a
  * `limit 1000001` and a key of its own for every number tried.
  */
+#[Scoped]
 final class AdminDashboardStats
 {
     /** Rows per page of the league widget, the first one is the default (the same list the table offers and enforces). */

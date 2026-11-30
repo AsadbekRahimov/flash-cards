@@ -10,8 +10,10 @@ use App\Domain\Operations\Support\ScalarBatch;
 use App\Models\Learner;
 use App\Models\WordRepetition;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 
+#[Scoped]
 final class LearnerStatsService
 {
     public function __construct(

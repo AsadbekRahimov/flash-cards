@@ -21,6 +21,7 @@ use App\Models\Friendship;
 use App\Models\Learner;
 use App\Models\LearnerDailyStats;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,7 @@ use Illuminate\Support\Facades\DB;
  * A draw has no winner. `close` is idempotent: the claim is a conditional UPDATE `active` → `finished`, and
  * only the call that wins it raises the event and the DMs. No learner locks (docs/13 §3 rule 4).
  */
+#[Scoped]
 final class ChallengeService
 {
     private const MAX_DAYS = 30;

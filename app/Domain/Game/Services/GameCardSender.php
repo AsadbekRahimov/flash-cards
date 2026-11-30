@@ -18,6 +18,7 @@ use App\Jobs\SendGameCardJob;
 use App\Models\Learner;
 use App\Models\NotificationLog;
 use App\Models\Stage;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -31,6 +32,7 @@ use Throwable;
  * deletes the row, closes the DMs of the learner and ends the job; a 429 / another 4xx deletes the row and rethrows, a timeout keeps it
  * (docs/34 §4в п. 8).
  */
+#[Scoped]
 final class GameCardSender
 {
     public const NOTIFICATION_TYPE = 'game_card';

@@ -7,6 +7,7 @@ namespace App\Domain\Content\Services;
 use App\Domain\Administration\Services\WidgetCache;
 use App\Domain\Content\Services\Tts\ConfiguredSpeechSynthesizer;
 use App\Domain\Content\Services\Tts\TtsCharacterBudget;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The characters the paid driver has sent against its limit (docs/26 §5.9, §9.3, §10), for the block «Требуют внимания» of the
@@ -19,6 +20,7 @@ use App\Domain\Content\Services\Tts\TtsCharacterBudget;
  * month starts from its own entry), an array of scalars, fresh {@see FRESH_SECONDS} like the other K1 widgets: no reset on a reservation (one
  * per synthesis), the timer alone. The limit is read from the configuration on every call, not cached.
  */
+#[Scoped]
 final class TtsUsageStats
 {
     public const WIDGET = 'tts_usage';

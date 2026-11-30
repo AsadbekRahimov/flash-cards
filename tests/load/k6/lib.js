@@ -4,6 +4,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
+import { choosePair } from './plan.js';
 
 export const BASE_URL = (__ENV.BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
 export const TOKENS_FILE = __ENV.TOKENS_FILE || '/data/load-tokens.json';
@@ -140,10 +141,8 @@ export function answerFor(element) {
     return { order: shuffled(element.fragments.map((f) => f.id)) };
   }
   if (Array.isArray(element.left) && Array.isArray(element.right) && element.right.length > 0) {
-    // A round of pairs: one pair per answer, the first left card not matched yet with any right card.
-    const matched = new Set((element.matched || []).map((m) => m[0]));
-    const left = element.left.find((card) => !matched.has(card.id)) || element.left[0];
-    return { left_id: left.id, right_id: pick(element.right).id };
+    // A round of pairs: one pair per answer, the first left card not matched yet with a right card not taken yet.
+    return choosePair(element.left, element.right, element.matched);
   }
   if (element.answer_length !== undefined || element.masked !== undefined || element.audio_url !== undefined || element.words !== undefined) {
     return { text: 'test' };

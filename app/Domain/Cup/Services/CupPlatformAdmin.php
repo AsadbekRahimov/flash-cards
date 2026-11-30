@@ -10,6 +10,7 @@ use App\Models\CupParticipant;
 use App\Models\TelegramGroup;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -24,6 +25,7 @@ use InvalidArgumentException;
  * {@see CupParticipationService::resetDisplayName()}); the flags of the group are written here under the lock of its row, so two
  * clicks cannot both log a change and a concurrent edit of another key of `meta` is not lost.
  */
+#[Scoped]
 final class CupPlatformAdmin
 {
     public const ACTION_CANCELED = 'cup.canceled';

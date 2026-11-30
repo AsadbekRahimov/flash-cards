@@ -6,6 +6,7 @@ namespace App\Domain\Telegram\Services;
 
 use App\Domain\Game\Services\GameAccess;
 use App\Domain\Localization\Services\LocaleResolver;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * What Telegram shows around the bot (docs/04 B.3): the command list behind "/" for each chat type and interface
@@ -17,6 +18,7 @@ use App\Domain\Localization\Services\LocaleResolver;
  * a person, so an administrator gets just the administrators' list and it repeats `/help`. A teacher who is not an
  * administrator of the group types the commands by hand.
  */
+#[Scoped]
 final class BotMenuBuilder
 {
     /**

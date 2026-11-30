@@ -20,6 +20,7 @@ use App\Models\Learner;
 use App\Models\LearnerScoreDay;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -51,6 +52,7 @@ use Throwable;
  * month) and the cached tables dropped. A
  * closed month keeps its final ranks and candidates (the prizes are the administrator's decision in the review of the month).
  */
+#[Scoped]
 final class ScoreCorrectionService
 {
     public const ACTION_VOIDED = 'score.day_voided';

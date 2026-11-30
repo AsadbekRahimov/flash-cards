@@ -10,6 +10,7 @@ use App\Domain\Operations\Support\PureCache;
 use App\Models\Cup;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -28,6 +29,7 @@ use Throwable;
  * most that long); dropped when somebody joins ({@see forget()}) and when a participant of an open cup changes his choice
  * ({@see learnerChanged()}).
  */
+#[Scoped]
 final class CupProEmoji
 {
     private const PREFIX = 'cup:emoji:v1:';

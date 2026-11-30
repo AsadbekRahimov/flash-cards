@@ -15,6 +15,7 @@ use App\Domain\Practice\Exceptions\PracticeException;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * The gate of the practice (docs/16 §3.2): the flags of `config/practice.php`, the pilot, the tariff.
@@ -30,6 +31,7 @@ use Closure;
  * switched off in the middle of a game lets the game end. Nothing here touches the database beyond the cached
  * EntitlementResolver, and that only when the plan flag asks for it.
  */
+#[Scoped]
 final class PracticeAccess
 {
     public function __construct(private readonly EntitlementResolver $entitlements) {}

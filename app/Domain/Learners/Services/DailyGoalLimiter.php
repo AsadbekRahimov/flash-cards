@@ -13,6 +13,7 @@ use App\Domain\Learners\DTO\DailyGoalChange;
 use App\Domain\Learners\Exceptions\DailyGoalLimitException;
 use App\Models\Learner;
 use Carbon\CarbonImmutable;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -43,6 +44,7 @@ use Throwable;
  * A goal chosen by hand (LearnerSettingsService::update, any accepted `daily_goal`) clears `daily_goal_before_limit`: the learner's
  * choice beats the automation. Call it outside any transaction of the caller.
  */
+#[Scoped]
 final class DailyGoalLimiter
 {
     public const VIA_TODAY = 'today';

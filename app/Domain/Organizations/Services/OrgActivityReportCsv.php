@@ -8,6 +8,7 @@ use App\Domain\Organizations\DTO\DateRange;
 use App\Domain\Organizations\DTO\GroupActivityRow;
 use App\Domain\Organizations\DTO\LearnerActivityRow;
 use App\Models\Organization;
+use Illuminate\Container\Attributes\Scoped;
 
 /**
  * CSV of the activity report (docs/13 §6.4): UTF-8 with BOM (Excel opens it as UTF-8), `;` as the
@@ -16,6 +17,7 @@ use App\Models\Organization;
  * cell that would start a spreadsheet formula (`= + - @`, tab, CR) is prefixed with `'`.
  * No Telegram ids — the same columns the cabinet shows.
  */
+#[Scoped]
 final class OrgActivityReportCsv
 {
     public const DELIMITER = ';';
