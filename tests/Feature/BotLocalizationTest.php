@@ -7,6 +7,7 @@ use App\Domain\Learners\Services\ReminderSender;
 use App\Domain\Learning\Services\LeaderboardBuilder;
 use App\Domain\Localization\Services\LocaleResolver;
 use App\Domain\Telegram\Contracts\TelegramClient;
+use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\DTO\PreparedInlineMessage;
@@ -63,6 +64,16 @@ beforeEach(function (): void {
         public function sendTextMessage(int|string $chatId, string $text, ?array $replyMarkup = null): SentMessage
         {
             return new SentMessage(1);
+        }
+
+        public function forwardMessage(int|string $chatId, int|string $fromChatId, int $messageId): SentMessage
+        {
+            return new SentMessage(1);
+        }
+
+        public function getChat(int|string $chatId): ChatInfo
+        {
+            return new ChatInfo(is_int($chatId) ? $chatId : -1001, 'channel');
         }
 
         public function answerCallbackQuery(string $callbackQueryId, ?string $text = null, bool $showAlert = false): void {}

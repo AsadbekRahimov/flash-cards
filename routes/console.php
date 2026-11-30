@@ -117,6 +117,18 @@ Schedule::command('polls:prune')
     ->dailyAt('03:50')
     ->withoutOverlapping(30);
 
+// Announcement broadcasts (docs/41 §4.5): the twin of polls:sweep for `broadcast_deliveries` - stuck rows, unfinished inserts, dead
+// chains, expired / stopped broadcasts, `sending → sent`. Idempotent (conditional UPDATEs).
+Schedule::command('broadcasts:sweep')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+// The delivery rows of announcements finished more than `broadcasts.retention_days` (180) ago (docs/41 §2.8): the totals are
+// written to the broadcast first, then the rows go in chunks. Away from the poll prune and the backups.
+Schedule::command('broadcasts:prune')
+    ->dailyAt('04:05')
+    ->withoutOverlapping(30);
+
 // Friend challenges (docs/13 §7.5): active ones past `ends_at` are scored from learner_daily_stats and finished,
 // unanswered pending ones expire. Idempotent: the claim is a conditional UPDATE, so a repeated run raises nothing twice.
 Schedule::command('challenges:close-due')

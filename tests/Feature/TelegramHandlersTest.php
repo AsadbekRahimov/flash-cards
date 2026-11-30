@@ -6,6 +6,7 @@ use App\Domain\Billing\Enums\Plan;
 use App\Domain\Billing\Services\EntitlementResolver;
 use App\Domain\Operations\Support\PureCache;
 use App\Domain\Telegram\Contracts\TelegramClient;
+use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\DTO\PreparedInlineMessage;
@@ -548,6 +549,16 @@ it('sends a seven-day stats report to a teacher in DM', function (): void {
         public function sendTextMessage(int|string $chatId, string $text, ?array $replyMarkup = null): SentMessage
         {
             return new SentMessage(1);
+        }
+
+        public function forwardMessage(int|string $chatId, int|string $fromChatId, int $messageId): SentMessage
+        {
+            return new SentMessage(1);
+        }
+
+        public function getChat(int|string $chatId): ChatInfo
+        {
+            return new ChatInfo(is_int($chatId) ? $chatId : -1001, 'channel');
         }
 
         public function answerCallbackQuery(string $callbackQueryId, ?string $text = null, bool $showAlert = false): void {}

@@ -2659,6 +2659,47 @@ URL TWA: `https://lexiflow.example.com/twa/training/123` (для экзамен�
   `allowed_updates` не меняется (`callback_query` уже есть). Тексты — `lang/{ru,uz}/polls.php`: `submit`, `change`, `thanks`, `closed`,
   `unavailable`, `empty`, `limit`, `locked`.
 
+### B.5c Объявления из `/admin`: сообщение и пересылка поста *(docs/41; ядро — B1 ✅, `/admin` — B2–B5 ✅)*
+
+Рассылка новости администратором платформы: **своё объявление** (`kind = message`) или **пост канала** (`kind = forward`) — в личные чаты
+учеников (`to_learners`, аудитория как у опросов) и/или в группы с ботом (`to_groups`). Одна строка `broadcast_deliveries` на получателя
+(docs/03 §2.86), механика рассылки та же, что у опросов (B.5b, docs/35 §1.6а): аренда пачки `FOR UPDATE SKIP LOCKED`, шаг
+`pending → sending` прямо перед вызовом Telegram (не больше одного раза), `broadcasts:sweep` (каждые 5 мин) и `broadcasts:prune` (04:05),
+срок рассылки — `BROADCASTS_TTL_HOURS` (24). Общий потолок на все массовые рассылки — B.7.
+
+- **Своё объявление.** `sendTextMessage` или, с картинкой, `sendPhotoMessage` (текст — подпись): без `parse_mode`, ничего из набранного
+  администратором не становится разметкой; ссылки и `@имена` Telegram делает кликабельными сам. Длина — в единицах UTF-16 (`TelegramText`):
+  4 096 без картинки, 1 024 с картинкой, на обоих языках. Кнопка — одна URL-кнопка (`BotButtons::url`), в ЛС и в группе одинаковая.
+  Первая удачная загрузка сохраняет `image_file_id`; отказ Telegram в самом `file_id` — одна повторная загрузка файла; пропавший файл
+  останавливает рассылку (`image_missing`).
+- **Пересылка.** `TelegramClient::forwardMessage($chatId, $fromChatId, $messageId)` — с шапкой «Переслано из…», без кнопки (`forwardMessage`
+  не принимает `reply_markup`). Источник — ссылка на пост канала (`PostLink::parse`: `t.me/<канал>/<id>`, `t.me/c/<id>/<id>`, темы — последнее число;
+  инвайты и `tg://` — не ссылка на пост). **Бот должен быть администратором канала** — проверяет тестовая отправка (`getChat` → канал,
+  `getChatMember` бота → `administrator`/`creator`, пробная пересылка администратору); без неё запуск запрещён. Причины отказа — коды
+  `source_invalid`, `source_unavailable`, `source_not_channel`, `not_channel_admin`, `source_missing` («message to forward not found»),
+  `source_protected` («message can't be forwarded»). Пост-альбом: ссылка указывает на одно сообщение, пересылается **только оно**.
+  Пост удалён или канал пропал посреди рассылки — остановка (`cancelled` без пользователя, аудит `broadcast.cancelled` с `reason`, остаток
+  `skipped`); отказ `forwardMessage` не называет чат (400 «chat not found», 403 «bot was kicked from the channel chat»), поэтому любой
+  `TelegramForbiddenException`, кроме однозначных `bot_blocked` / `not_started` / `user_deactivated`, сначала проходит проверку источника
+  (`getChat` + `getChatMember` бота, вердикт на пачку): канал на месте — это получатель (`forbidden`), недоступен (определённый 4xx) —
+  остановка `source_unavailable`, ученик / группа **не** помечаются; проверка без ответа (429, транспорт) — строка ждёт, рассылка идёт
+  дальше. Запуск требует тестовую отправку, сделанную после последней правки содержимого (редактор удаляет тестовые строки при правке
+  вида, текста, картинки, кнопки или поста), и для пересылки — записанный проверкой `source_chat_id`. Предохранитель:
+  `BROADCASTS_MAX_REPEATED_REFUSALS` (20) подряд одинаковых 4xx — остановка `repeated_refusals` с одним событием в Sentry (docs/41 §10).
+- **Язык получателя.** Ученику — `interface_locale` на момент вставки строки (`ru`/`uz`, иначе `ru`). **Группе — `meta.locale`, если он задан
+  в `/admin` → Telegram-группы, иначе язык платформы по умолчанию (`localization.default` = `ru`)** (`LocaleResolver::forGroup()`): то же
+  правило, по которому группа получает приветствие, карточки кубка и караван. Язык большинства участников не определяется, оба языка
+  одним сообщением не шлются.
+- **Какие группы получают** (`BroadcastGroupQuery::eligibleSql`, одно определение для предпросмотра, вставки и шага к `sending`): `status = 'active'`
+  и `bot_status` не `left` / `kicked` (`NULL` допускается). `pending` и `disabled` не получают. 403 / «chat not found» → строка `forbidden`,
+  группа `disabled` (`GroupBotRemoval`, как у остальных групповых отправителей docs/34 §4в п. 3; при пересылке — только если канал-источник
+  на месте); миграция в супергруппу — клиент переносит группу и повторяет отправку один раз (B.7a); «нет прав писать» (400) — `failed`
+  `http_400`, группа не отключается; 429 из группы (лимит чата, не бота) — строка «паркуется» до `retry_after` (аренда истекает ровно тогда),
+  пачка продолжается со следующей строки (docs/41 §2.3).
+- **Клиент.** `forwardMessage` и `getChat(int|string): ChatInfo {id, type, title, username}` добавлены в `TelegramClient`; отказ `getChat` — всегда
+  `TelegramApiException` (это не отправка получателю, в `TelegramForbiddenException` не отображается).
+- **Аудит.** `broadcast.launched` (`kind`, `to_learners`, `to_groups`, `audience`), `broadcast.cancelled` (`from`; при остановке «изнутри» — `reason`).
+
 ### B.6 Событие `update` от WebApp (опционально)
 
 Если TWA вызывает `Telegram.WebApp.sendData(...)`, то в чат приходит апдейт типа `web_app_data` (только в приватных чатах). В нашем дизайне студент общается с API напрямую, а не через `sendData` — это упрощает масштабирование. Но оставляем возможность добавить лёгкие «отправки» (например, «поделиться результатом экзамена»).
@@ -2668,7 +2709,7 @@ URL TWA: `https://lexiflow.example.com/twa/training/123` (для экзамен�
 - Реализация: скользящее окно в Redis в `TelegramMessageRateLimiter::reserve()`, его вызывает `IrazasyedTelegramClient::sendMessage()`.
 - Если лимит достигнут или чат на паузе после 429 (B.7a) — сообщение уходит заданием `SendTelegramMessageJob` с задержкой.
 - Общий бюджет бота (~30/с у Telegram, у нас `TELEGRAM_OUTBOUND_GLOBAL_PER_SECOND` = 25/с) и пауза после 429 — docs/13 §9 (2R.3, 2R.3b). Ответы на входящие обновления не ждут, но учитываются в том же счётчике секунды (посредник `CountTelegramReplies` у `HandleTelegramUpdate`).
-- **Массовая рассылка уступает всем** (опросы, docs/35 O3): `TelegramMessageRateLimiter::reserveGlobalBelow($ceiling)` даёт слот, только пока в счётчике текущей секунды (все фоновые отправки + учтённые ответы) меньше `POLLS_SEND_PER_SECOND` (15 из 25; проверка и `INCR` — один Lua), нет паузы после 429 и в последние 2 с никому из обычных отправителей не отказали (`reserveGlobal()` при отказе ставит `telegram:outbound:contended` на 2 с). Итог: рассылка забирает только простаивающую часть бюджета, обычным всегда остаётся не меньше 10/с, а под их нагрузкой рассылка встаёт целиком.
+- **Массовая рассылка уступает всем** (опросы, docs/35 O3; объявления, docs/41 §2.2 — тот же счётчик и тот же потолок, `BROADCASTS_SEND_PER_SECOND` = 15, поэтому опрос и объявление вместе не превысят 15/с, а просто делят его): `TelegramMessageRateLimiter::reserveGlobalBelow($ceiling)` даёт слот, только пока в счётчике текущей секунды (все фоновые отправки + учтённые ответы) меньше `POLLS_SEND_PER_SECOND` (15 из 25; проверка и `INCR` — один Lua), нет паузы после 429 и в последние 2 с никому из обычных отправителей не отказали (`reserveGlobal()` при отказе ставит `telegram:outbound:contended` на 2 с). Итог: рассылка забирает только простаивающую часть бюджета, обычным всегда остаётся не меньше 10/с, а под их нагрузкой рассылка встаёт целиком.
 
 ### B.7a Ошибки Bot API: классификация (docs/34 §4в п. 1)
 

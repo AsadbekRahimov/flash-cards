@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Telegram\Services;
 
 use App\Domain\Telegram\Contracts\TelegramClient;
+use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\DTO\PreparedInlineMessage;
@@ -257,6 +258,29 @@ class IrazasyedTelegramClient implements TelegramClient
     {
         // The immediate send with the id already exists (K1); "group" in its name is history - any chat id works.
         return new SentMessage($this->sendGroupMessage($chatId, $text, null, $replyMarkup));
+    }
+
+    public function forwardMessage(int|string $chatId, int|string $fromChatId, int $messageId): SentMessage
+    {
+        return $this->followingMigration($chatId, function (int|string $chat) use ($fromChatId, $messageId): SentMessage {
+            // Raw `post()`: the SDK's wrapper is an alias of the same call, and the raw result is what SentMessage reads.
+            $answer = $this->call(
+                fn (): mixed => $this->api->post('forwardMessage', ['chat_id' => $chat, 'from_chat_id' => $fromChatId, 'message_id' => $messageId])->getResult(),
+                mapForbidden: true,
+                chatId: $chat,
+                method: 'forwardMessage',
+            );
+
+            return SentMessage::fromMessage(is_array($answer) ? $answer : [], 'forwardMessage');
+        });
+    }
+
+    public function getChat(int|string $chatId): ChatInfo
+    {
+        // No `mapForbidden`: "chat not found" here means the chat itself is unknown to the bot, not that a recipient is unreachable.
+        $answer = $this->call(fn (): mixed => $this->api->post('getChat', ['chat_id' => $chatId])->getResult(), chatId: $chatId, method: 'getChat');
+
+        return ChatInfo::fromArray(is_array($answer) ? $answer : []);
     }
 
     public function answerCallbackQuery(string $callbackQueryId, ?string $text = null, bool $showAlert = false): void

@@ -11,6 +11,8 @@ use App\Domain\Billing\Exceptions\SubscriptionException;
 use App\Domain\Billing\Services\OfferService;
 use App\Domain\Billing\Services\PaymentRefundService;
 use App\Domain\Billing\Services\SubscriptionService;
+use App\Domain\Broadcasts\Exceptions\BroadcastEditException;
+use App\Domain\Broadcasts\Exceptions\BroadcastLaunchException;
 use App\Domain\Content\DTO\ImportIssue;
 use App\Domain\Content\DTO\ImportReport;
 use App\Domain\Content\Exceptions\CoursePublishException;
@@ -487,6 +489,8 @@ dataset('admin error codes', [
     'lesson import' => [ImportIssue::class, 'pages.import_lesson', []],
     'poll launch' => [PollLaunchException::class, 'polls', []],
     'poll form' => [PollEditException::class, 'polls', []],
+    'broadcast launch' => [BroadcastLaunchException::class, 'broadcasts', []],
+    'broadcast form' => [BroadcastEditException::class, 'broadcasts', []],
 ]);
 
 it('has a Russian text for every code of the domain error classes the panel catches', function (string $class, string $scope, array $extra): void {
@@ -558,7 +562,8 @@ it('has an errors block in lang/ru/admin.php for every screen that words a domai
     // Guards the guard: the scan found the ten screens (the import pages word their issues through importIssue() / practiceImportIssue()), not nothing.
     // `learners.score_days` - the corrections of a rating day (S15, ScoreCorrectionActions).
     // `polls` - the form, the test send and the launch of a poll in the bot (docs/35 O6, PollResource).
-    expect(array_keys($scopes))->toEqualCanonicalizing(['courses', 'subscriptions', 'payments', 'learners.offers', 'learners.score_days', 'organizations.members', 'organizations.groups', 'organizations.staff', 'practice_items', 'league_month', 'polls']);
+    // `broadcasts` - the same for an announcement (docs/41 B4, BroadcastResource).
+    expect(array_keys($scopes))->toEqualCanonicalizing(['courses', 'subscriptions', 'payments', 'learners.offers', 'learners.score_days', 'organizations.members', 'organizations.groups', 'organizations.staff', 'practice_items', 'league_month', 'polls', 'broadcasts']);
 
     foreach ($scopes as $scope => $file) {
         expect(Lang::has("admin.{$scope}.errors", 'ru', false))->toBeTrue("{$file} words errors of admin.{$scope}.errors");
