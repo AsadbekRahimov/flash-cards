@@ -117,6 +117,8 @@ it('counts the preview in one statement', function (): void {
 it('launches once: a draft with a sent test goes sending, the recipients inserted, the chains started, the audience frozen', function (): void {
     Queue::fake();
     config(['polls.workers' => 2]);
+    // The launch takes the learners created by `launched_at`: the clock is set before they are made, so the test does not age with the date.
+    $this->travelTo(CarbonImmutable::parse('2026-11-28 08:00:00'));
     $learners = PollFixtures::learners(5, ['interface_locale' => 'uz']);
     $en = Learner::factory()->onboarded()->create(['interface_locale' => 'en']);
     $poll = PollFixtures::poll(['audience' => ['plan' => 'all', 'locales' => [], 'course_ids' => [], 'region_codes' => [], 'onboarded_only' => true, 'junk' => 1]]);

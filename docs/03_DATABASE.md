@@ -1717,6 +1717,69 @@ unique `open_challenger_id WHERE NOT NULL` («один открытый вызо
 конец ставит `ScoreCupDuelJob`; `limit_exempt` bool default false — зачётная дуэль не считается в лимит баттлов Free (без индекса:
 фильтр подсчёта баттлов одного ученика по `(challenger_id, status)`).
 
+## Объявления из `/admin` *(выпуск 5, проект — docs/41 §3; решения владельца — docs/41 шапка)*
+
+Своё сообщение (текст ru + uz, картинка, одна кнопка-ссылка) или пересланный пост канала — в личные чаты учеников и/или в группы с
+ботом. Модели — `Broadcast`, `BroadcastDelivery` (`app/Models`), enum'ы — `App\Domain\Broadcasts\Enums\BroadcastKind` /
+`BroadcastStatus` / `BroadcastDeliveryStatus`; CHECK (только PostgreSQL) дублируют их. Рассылка устроена как у опросов
+(docs/35 §1.6а), таблицы отдельные (docs/41 §2.1): без токенов и голосов.
+
+### 2.85 `broadcasts` — объявление *(миграция `2026_11_30_100001`, docs/41 §3)*
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | bigint PK | |
+| title | string(120) | внутреннее название: получатели его не видят |
+| kind | string(10) default `message` | `message` (своё) / `forward` (пост канала); CHECK |
+| text | jsonb nullable | `{ru, uz}`, оба обязательны при `message`; ≤ 1 024 (с картинкой) / 4 096 (без) единиц UTF-16; при `forward` — `NULL` |
+| image_path | string(255) nullable | файл на приватном диске `local`, каталог `broadcasts/` (`<40 случайных символов>.jpg\|png`) |
+| image_file_id | string(255) nullable | `file_id` Telegram после первой удачной отправки; сбрасывается при смене картинки |
+| button | jsonb nullable | `{label: {ru, uz}, url}`; подпись ≤ 40, `url` — `http(s)` ≤ 1 000; только при `message` |
+| source_url | string(255) nullable | ссылка на пост, как ввели (только `forward`) |
+| source_chat | string(64) nullable | `@username` или `-100…` из ссылки (`PostLink::parse`) |
+| source_message_id | bigint nullable | номер поста |
+| source_chat_id | bigint nullable | числовой id канала из `getChat` (пишет тестовая отправка); дальше пересылка идёт по нему |
+| to_learners | boolean default true | личные чаты учеников |
+| to_groups | boolean default false | группы с ботом; CHECK `to_learners OR to_groups` |
+| audience | jsonb | снимок `PollAudience::toArray()` для ЛС (при запуске нормализуется) |
+| status | string(10) default `draft` | `draft` → `sending` → `sent`; `cancelled` из `draft` / `sending`; CHECK |
+| launched_at, finished_at | timestamp nullable | запуск; `sending → sent` или остановка |
+| created_by_user_id, launched_by_user_id | bigint FK → users, SET NULL, nullable | |
+| recipient_count | integer nullable | вставлено строк (ЛС + группы); `NULL` у `sending` — вставка не закончена, `broadcasts:sweep` продолжит |
+| totals | jsonb nullable | снимок `BroadcastReport::totals()` перед `broadcasts:prune` |
+| created_at, updated_at | timestamp | |
+
+**Индексов, кроме первичного ключа, нет:** десятки строк в год.
+
+### 2.86 `broadcast_deliveries` — получатель объявления *(миграция `2026_11_30_100002`, docs/41 §3)*
+| Колонка | Тип | Описание |
+|---------|-----|----------|
+| id | bigint PK | |
+| broadcast_id | bigint FK → broadcasts, CASCADE | |
+| learner_id | bigint FK → learners, CASCADE, nullable | получатель-ученик (личный чат) |
+| telegram_group_id | bigint FK → telegram_groups, CASCADE, nullable | получатель-группа |
+| chat_id | bigint | `telegram_user_id` ученика / `chat_id` группы (копия при вставке) / чат администратора у тестовой |
+| is_test | boolean default false | тестовая отправка администратору: ни ученика, ни группы, в итоги не входит |
+| locale | string(5) | язык сообщения: `interface_locale` ученика; у группы — `meta.locale`, иначе язык по умолчанию (`ru`) — docs/04 B.5c |
+| status | string(10) default `pending` | `pending`, `sending`, `sent`, `skipped`, `forbidden`, `failed`, `unknown`; CHECK |
+| message_id | bigint nullable | |
+| sent_at | timestamp nullable | |
+| error_code | string(40) nullable | `unreachable`, `cancelled`, `stopped`, `expired`, `stuck`, `transport`, `http_<код>`, причины 403 (`bot_blocked`, `not_started`, `user_deactivated`, `chat_not_found`, `forbidden`), причины остановки (`image_missing`, `source_missing`, `source_protected`, `source_unavailable`) |
+| claimed_at | timestamp nullable | аренда пачки / момент шага `pending → sending`, как `poll_deliveries.claimed_at` (§2.74); без индекса |
+
+**Индексы:**
+- unique `(broadcast_id, learner_id)` и unique `(broadcast_id, telegram_group_id)` — одна доставка на получателя и объявление, цели
+  `ON CONFLICT` двух вставок запуска (NULL различны: строки другого вида и тестовые не конфликтуют); первый же обслуживает все
+  чтения «все строки объявления» — итоги, `broadcasts:prune`, каскад;
+- `(learner_id)`, `(telegram_group_id)` — каскады окончательного удаления ученика и группы;
+- partial `broadcast_deliveries_unsent_idx (broadcast_id, id) WHERE status IN ('pending','sending')` — пачки рассылки, «осталось ли что-то»,
+  `broadcasts:sweep`.
+
+**CHECK (PostgreSQL):** `status`; `(learner_id IS NOT NULL)::int + (telegram_group_id IS NOT NULL)::int = CASE WHEN is_test THEN 0 ELSE 1 END`
+— у настоящей доставки ровно один получатель, у тестовой ни одного.
+
+**Правила:** хранение строк — 180 дней после `finished_at` (`broadcasts:prune`, 04:05, порциями по 5 000); перед удалением числа пишутся в
+`broadcasts.totals`, сама строка `broadcasts` остаётся. Осиротевшие файлы `broadcasts/` старше суток удаляются той же командой.
+
 ## 3. Порядок миграций
 
 Миграции создаём в таком порядке (порядок имеет значение из-за FK). Пока на дисках лежат исходные create-миграции
@@ -1861,6 +1924,8 @@ unique `open_challenger_id WHERE NOT NULL` («один открытый вызо
 103. `2026_12_01_100002_add_withdrawn_at_to_cup_participants` — `cup_participants.withdrawn_at` (без перезаписи таблицы) и CHECK `withdrawn_at IS NULL OR status = 'left'` (PostgreSQL, `NOT VALID` + отдельный `VALIDATE`; вне транзакции мигратора, `IF NOT EXISTS` — перезапускаемая); `down()` снимает CHECK и колонку *(§2.77)*
 104. `2026_12_02_100001_add_profile_fields_to_learners_table` — `learners.display_name`, `age_range`, `goals` (без индексов); `down()` снимает три колонки *(docs/40 §2.1, §2.17)*
 105. `2026_12_02_100002_add_streak_lost_to_learners_table` — `learners.streak_lost_days`, `streak_lost_on` (без индексов); `down()` снимает обе *(docs/40 §2.5, §2.17)*
+106. `2026_11_30_100001_create_broadcasts_table` — `broadcasts`, CHECK `status` / `kind` / `to_learners OR to_groups` (PostgreSQL); `down()` удаляет таблицу *(§2.85)*
+107. `2026_11_30_100002_create_broadcast_deliveries_table` — `broadcast_deliveries`, два unique, индексы FK, partial `broadcast_deliveries_unsent_idx`, CHECK `status` и получателя (PostgreSQL); `down()` удаляет таблицу *(§2.86)*
 
 Миграции игры (59–63) — forward-миграции с рабочим `down()` (обратный порядок таблиц; `down()` 63 сначала снимает FK `game_runs.class_caravan_id`); откат проверяет `DatabaseSchemaTest`.
 

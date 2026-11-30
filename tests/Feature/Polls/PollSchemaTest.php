@@ -184,13 +184,13 @@ it('stops a status, a position, a learner of a test delivery and a choice limit 
 
     expect(fn () => DB::transaction(fn () => $write($delivery, $option)))->toThrow(QueryException::class);
 })->with([
-    'poll status' => [fn (PollDelivery $d): int => DB::table('polls')->whereKey($d->poll_id)->update(['status' => 'archived'])],
-    'max_choices 0' => [fn (PollDelivery $d): int => DB::table('polls')->whereKey($d->poll_id)->update(['max_choices' => 0])],
-    'delivery status' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->whereKey($d->id)->update(['status' => 'queued'])],
-    'a test delivery with a learner' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->whereKey($d->id)->update(['is_test' => true])],
-    'a real delivery without a learner' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->whereKey($d->id)->update(['learner_id' => null])],
-    'negative changed_count' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->whereKey($d->id)->update(['changed_count' => -1])],
-    'position 10' => [fn (PollDelivery $d, PollOption $o): int => DB::table('poll_options')->whereKey($o->id)->update(['position' => 10])],
+    'poll status' => [fn (PollDelivery $d): int => DB::table('polls')->where('id', $d->poll_id)->update(['status' => 'archived'])],
+    'max_choices 0' => [fn (PollDelivery $d): int => DB::table('polls')->where('id', $d->poll_id)->update(['max_choices' => 0])],
+    'delivery status' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->where('id', $d->id)->update(['status' => 'queued'])],
+    'a test delivery with a learner' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->where('id', $d->id)->update(['is_test' => true])],
+    'a real delivery without a learner' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->where('id', $d->id)->update(['learner_id' => null])],
+    'negative changed_count' => [fn (PollDelivery $d): int => DB::table('poll_deliveries')->where('id', $d->id)->update(['changed_count' => -1])],
+    'position 10' => [fn (PollDelivery $d, PollOption $o): int => DB::table('poll_options')->where('id', $o->id)->update(['position' => 10])],
 ])->skip(fn (): bool => DB::getDriverName() !== 'pgsql', 'the CHECKs are PostgreSQL only');
 
 it('has exactly the planned indexes', function (): void {
