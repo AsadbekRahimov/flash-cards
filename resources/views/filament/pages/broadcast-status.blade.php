@@ -39,7 +39,17 @@
                 <div><dt>{{ __('admin.broadcasts.view.launched_at') }}</dt><dd>{{ $broadcast->launched_at !== null ? AdminDates::dateTime(CarbonImmutable::instance($broadcast->launched_at)) : '—' }}</dd></div>
                 <div><dt>{{ __('admin.broadcasts.view.finished_at') }}</dt><dd>{{ $broadcast->finished_at !== null ? AdminDates::dateTime(CarbonImmutable::instance($broadcast->finished_at)) : '—' }}</dd></div>
                 @if ($broadcast->isForward() && $broadcast->source_url !== null)
-                    <div><dt>{{ __('admin.broadcasts.view.source') }}</dt><dd><a href="{{ $broadcast->source_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ $broadcast->source_url }}</a></dd></div>
+                    {{-- The link is stored as typed (`t.me/x/1` would be a relative URL): the href is the absolute form. --}}
+                    @php
+                        $sourceHref = $broadcast->sourceHref();
+                    @endphp
+                    <div><dt>{{ __('admin.broadcasts.view.source') }}</dt><dd>
+                        @if ($sourceHref !== null)
+                            <a href="{{ $sourceHref }}" target="_blank" rel="noopener noreferrer nofollow">{{ $broadcast->source_url }}</a>
+                        @else
+                            {{ $broadcast->source_url }}
+                        @endif
+                    </dd></div>
                 @endif
                 @if ($reason !== null)
                     <div><dt>{{ __('admin.broadcasts.view.reason') }}</dt><dd>{{ $reason }}</dd></div>

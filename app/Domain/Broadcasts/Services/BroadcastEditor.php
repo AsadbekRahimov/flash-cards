@@ -13,6 +13,7 @@ use App\Domain\Learners\Support\Regions;
 use App\Domain\Polls\Support\PollAudience;
 use App\Domain\Telegram\Support\TelegramText;
 use App\Models\Broadcast;
+use App\Models\BroadcastDelivery;
 use App\Models\Course;
 use App\Models\User;
 use Illuminate\Container\Attributes\Scoped;
@@ -39,6 +40,11 @@ use InvalidArgumentException;
  * characters>.jpg|png`, the name never from the uploader): the form checks the type and the size of the upload, this checks the
  * stored file again (path, type by its content, size) and that no other announcement has it. A new picture drops `image_file_id`
  * (Telegram's id of the old one); the replaced file is deleted after the commit unless an announcement still refers to it.
+ *
+ * A change of the CONTENT of a draft (the kind, a text, the picture, the button, the source post - {@see contentChanged()}) deletes
+ * its test deliveries in the same transaction: the launch ({@see BroadcastLauncher}) needs a test send that reached with the content
+ * as it is now, not one of an earlier version (a channel the bot is not in, a button URL Telegram rejects). A new title, other
+ * recipients or another audience keep the test sends.
  */
 #[Scoped]
 final class BroadcastEditor
@@ -85,6 +91,11 @@ final class BroadcastEditor
                 // A new link is a new channel: the numeric id of the old one (`source_chat_id`) is not the new one's.
                 if ($values['source_chat'] !== $locked->source_chat) {
                     $values['source_chat_id'] = null;
+                }
+
+                // What the recipients get changed: the test sends so far proved another message. The launch needs a new one.
+                if (self::contentChanged($locked, $values)) {
+                    BroadcastDelivery::query()->where('broadcast_id', $locked->id)->where('is_test', true)->delete();
                 }
 
                 $locked->forceFill($values)->save();
@@ -226,6 +237,22 @@ final class BroadcastEditor
             'source_chat' => $link->chat,
             'source_message_id' => $link->messageId,
         ];
+    }
+
+    /**
+     * Whether the saved values change what a recipient gets: the kind, a text, the picture, the button, the source post (by the channel
+     * and the message id, not by the spelling of the link). The title, the recipients and the audience are not content.
+     *
+     * @param  array<string, mixed>  $values  of {@see draftValues()}
+     */
+    private static function contentChanged(Broadcast $current, array $values): bool
+    {
+        return $values['kind'] !== $current->kind
+            || self::texts($values['text']) !== self::texts($current->text)
+            || ($values['image_path'] ?: null) !== ($current->image_path ?: null)
+            || self::buttonOf($values['button']) !== self::buttonOf($current->button)
+            || $values['source_chat'] !== $current->source_chat
+            || $values['source_message_id'] !== $current->source_message_id;
     }
 
     /**

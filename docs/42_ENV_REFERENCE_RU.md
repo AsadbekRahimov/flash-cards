@@ -666,18 +666,19 @@ Sentry (или GlitchTip с тем же DSN): пустой DSN = выключе�
 | `POLLS_IMAGE_MAX_KB` | Максимальный размер картинки опроса (JPEG/PNG), КБ. | `5120` | `5120` | polls.php |
 | `POLLS_RETENTION_DAYS` | Через сколько дней после закрытия опроса удаляются доставки и голоса (ночной `polls:prune`); итоги остаются. | `365` | `365` | polls.php |
 | `POLLS_PRUNE_CHUNK` | Сколько строк удаляется одним запросом при очистке. | `5000` | `5000` | polls.php |
-| `BROADCASTS_QUEUE` | Очередь заданий отправки объявлений. | `low` (код) | `low` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_SEND_PER_SECOND` | Потолок скорости объявлений, сообщений/с по всему боту (`0` = без потолка). | `15` (код) | `15` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_WORKERS` | Сколько цепочек заданий на одно объявление. | `2` (код) | `2` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_BATCH_SIZE` | Сколько получателей берёт одно задание за раз. | `100` (код) | `100` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_BATCH_SECONDS` | Сколько секунд задание отправляет до передачи остатка. | `30` (код) | `30` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_LEASE_SECONDS` | Через сколько секунд невыполненная строка возвращается другим воркерам. | `300` (код) | `300` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_STUCK_MINUTES` | Строка в `sending` дольше этого времени становится `unknown` и не отправляется повторно (`broadcasts:sweep`). | `15` (код) | `15` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_TTL_HOURS` | Срок объявления от запуска; что не ушло — пропускается (`expired`). | `24` (код) | `24` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_INSERT_CHUNK` | Сколько учеников/групп записывается одним INSERT при запуске. | `2000` (код) | `2000` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_IMAGE_MAX_KB` | Максимальный размер картинки объявления (JPEG/PNG), КБ; хранится на приватном диске. | `5120` (код) | `5120` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_RETENTION_DAYS` | Через сколько дней после завершения удаляются строки доставки объявления (итоги остаются). | `180` (код) | `180` | broadcasts.php; нет в `.env.example` |
-| `BROADCASTS_PRUNE_CHUNK` | Сколько строк доставки удаляется одним запросом при очистке. | `5000` (код) | `5000` | broadcasts.php; нет в `.env.example` |
+| `BROADCASTS_QUEUE` | Очередь заданий отправки объявлений. | `low` | `low` | broadcasts.php |
+| `BROADCASTS_SEND_PER_SECOND` | Потолок скорости объявлений, сообщений/с по всему боту (`0` = без потолка). | `15` | `15` | broadcasts.php |
+| `BROADCASTS_WORKERS` | Сколько цепочек заданий на одно объявление. | `2` | `2` | broadcasts.php |
+| `BROADCASTS_BATCH_SIZE` | Сколько получателей берёт одно задание за раз. | `100` | `100` | broadcasts.php |
+| `BROADCASTS_BATCH_SECONDS` | Сколько секунд задание отправляет до передачи остатка. | `30` | `30` | broadcasts.php |
+| `BROADCASTS_LEASE_SECONDS` | Через сколько секунд невыполненная строка возвращается другим воркерам. | `300` | `300` | broadcasts.php |
+| `BROADCASTS_STUCK_MINUTES` | Строка в `sending` дольше этого времени становится `unknown` и не отправляется повторно (`broadcasts:sweep`). | `15` | `15` | broadcasts.php |
+| `BROADCASTS_TTL_HOURS` | Срок объявления от запуска; что не ушло — пропускается (`expired`). | `24` | `24` | broadcasts.php |
+| `BROADCASTS_INSERT_CHUNK` | Сколько учеников/групп записывается одним INSERT при запуске. | `2000` | `2000` | broadcasts.php |
+| `BROADCASTS_MAX_REPEATED_REFUSALS` | Предохранитель: столько подряд одинаковых отказов Telegram (4xx) в одной пачке останавливают рассылку (`repeated_refusals`) с одним отчётом в Sentry; меньше `BROADCASTS_BATCH_SIZE`; `0` = выключен. | `20` | `20` | broadcasts.php |
+| `BROADCASTS_IMAGE_MAX_KB` | Максимальный размер картинки объявления (JPEG/PNG), КБ; хранится на приватном диске. | `5120` | `5120` | broadcasts.php |
+| `BROADCASTS_RETENTION_DAYS` | Через сколько дней после завершения удаляются строки доставки объявления (итоги остаются). | `180` | `180` | broadcasts.php |
+| `BROADCASTS_PRUNE_CHUNK` | Сколько строк доставки удаляется одним запросом при очистке. | `5000` | `5000` | broadcasts.php |
 
 ## 12. Озвучка слов (TTS), диски и Cloudflare R2
 
@@ -925,7 +926,6 @@ Sentry (или GlitchTip с тем же DSN): пустой DSN = выключе�
 
 Читаются через `env()` в `config/*.php`; задать можно, но в шаблоне строки нет. Рабочие (имеют смысл на проде, имеет смысл добавить в `.env.example`):
 
-- Объявления из /admin, 12 переменных (раздел 11): `BROADCASTS_BATCH_SECONDS`, `BROADCASTS_BATCH_SIZE`, `BROADCASTS_IMAGE_MAX_KB`, `BROADCASTS_INSERT_CHUNK`, `BROADCASTS_LEASE_SECONDS`, `BROADCASTS_PRUNE_CHUNK`, `BROADCASTS_QUEUE`, `BROADCASTS_RETENTION_DAYS`, `BROADCASTS_SEND_PER_SECOND`, `BROADCASTS_STUCK_MINUTES`, `BROADCASTS_TTL_HOURS`, `BROADCASTS_WORKERS`.
 - Кулдаун приглашений центра (раздел 15): `ORGANIZATIONS_MEMBER_INVITE_DM_COOLDOWN_DAYS`.
 - Подключение к БД и Redis единой строкой (разделы 3, 4): `DB_URL`, `REDIS_URL`, `REDIS_PREFIX` (в Coolify с общим Redis префикс должен начинаться с `lexiflow-`), `REDIS_CLUSTER`.
 - Sentry, тонкая настройка и запасные имена, 43 переменных (раздел 2): `SENTRY_BREADCRUMBS_COMMAND_JOBS_ENABLED`, `SENTRY_BREADCRUMBS_HTTP_CLIENT_REQUESTS_ENABLED`, `SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED`, `SENTRY_BREADCRUMBS_LOGS_ENABLED`, `SENTRY_BREADCRUMBS_NOTIFICATIONS_ENABLED`, `SENTRY_BREADCRUMBS_QUEUE_INFO_ENABLED`, `SENTRY_BREADCRUMBS_SQL_BINDINGS_ENABLED`, `SENTRY_DSN`, `SENTRY_ENABLE_LOGS`, `SENTRY_ENABLE_METRICS`, `SENTRY_LOGS_LEVEL`, `SENTRY_LOG_FLUSH_THRESHOLD`, `SENTRY_LOG_LEVEL`, `SENTRY_ORG_ID`, `SENTRY_PROFILES_SAMPLE_RATE`, `SENTRY_RELEASE`, `SENTRY_SAMPLE_RATE`, `SENTRY_SPOTLIGHT`, `SENTRY_STRICT_TRACE_CONTINUATION`, `SENTRY_TRACE_CACHE_ENABLED`, `SENTRY_TRACE_CONTINUE_AFTER_RESPONSE`, `SENTRY_TRACE_DEFAULT_INTEGRATIONS_ENABLED`, `SENTRY_TRACE_GEN_AI_CHAT_ENABLED`, `SENTRY_TRACE_GEN_AI_EMBEDDINGS_ENABLED`, `SENTRY_TRACE_GEN_AI_ENABLED`, `SENTRY_TRACE_GEN_AI_EVALUATE_ENABLED`, `SENTRY_TRACE_GEN_AI_EXECUTE_TOOL_ENABLED`, `SENTRY_TRACE_GEN_AI_INVOKE_AGENT_ENABLED`, `SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ENABLED`, `SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ORIGIN_ENABLED`, `SENTRY_TRACE_HTTP_CLIENT_REQUESTS_ORIGIN_THRESHOLD_MS`, `SENTRY_TRACE_LIVEWIRE_ENABLED`, `SENTRY_TRACE_MISSING_ROUTES_ENABLED`, `SENTRY_TRACE_NOTIFICATIONS_ENABLED`, `SENTRY_TRACE_QUEUE_ENABLED`, `SENTRY_TRACE_QUEUE_JOBS_ENABLED`, `SENTRY_TRACE_REDIS_COMMANDS`, `SENTRY_TRACE_REDIS_ORIGIN_ENABLED`, `SENTRY_TRACE_SQL_BINDINGS_ENABLED`, `SENTRY_TRACE_SQL_ORIGIN_ENABLED`, `SENTRY_TRACE_SQL_ORIGIN_THRESHOLD_MS`, `SENTRY_TRACE_SQL_QUERIES_ENABLED`, `SENTRY_TRACE_VIEWS_ENABLED`. Две из них, `SENTRY_BREADCRUMBS_LIVEWIRE_ENABLED` и `SENTRY_TRACE_LIVEWIRE_ENABLED`, задаёт compose для контейнера API.

@@ -54,6 +54,12 @@ final class BroadcastLaunchException extends RuntimeException
     /** "message can't be forwarded": the channel forbids saving its content. Also a halt code. */
     public const SOURCE_PROTECTED = 'source_protected';
 
+    /**
+     * Telegram refused `broadcasts.max_repeated_refusals` messages in a row with one and the same 4xx (the button's URL, the text, ...
+     * is refused for everybody): the broadcast halts instead of failing every row. A halt code only (the test send catches it earlier).
+     */
+    public const REPEATED_REFUSALS = 'repeated_refusals';
+
     private function __construct(public readonly string $reason, string $message)
     {
         parent::__construct($message);

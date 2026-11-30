@@ -19,6 +19,7 @@ use App\Domain\Broadcasts\Exceptions\BroadcastLaunchException;
 use App\Domain\Broadcasts\Services\BroadcastEditor;
 use App\Domain\Broadcasts\Services\BroadcastLauncher;
 use App\Domain\Broadcasts\Services\BroadcastPruner;
+use App\Domain\Broadcasts\Services\BroadcastSweeper;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
@@ -544,7 +545,7 @@ it('refuses the launch without a test send (untested), then launches after one, 
         ->callMountedAction();
 
     expect($broadcast->fresh()?->status)->toBe(BroadcastStatus::Draft)
-        ->and(broadcastNotices())->toBe(['Сначала отправьте объявление себе и убедитесь, что оно дошло: без тестовой отправки запуск невозможен.']);
+        ->and(broadcastNotices())->toBe(['Сначала отправьте объявление себе и убедитесь, что оно дошло: без тестовой отправки запуск невозможен. После изменения текста, картинки, кнопки, вида или ссылки на пост тестовую отправку нужно повторить.']);
 
     BroadcastFixtures::tested($broadcast);
     Livewire::test(EditBroadcast::class, ['record' => $broadcast->id])->callAction('launch');
@@ -726,6 +727,8 @@ it('words why a broadcast was stopped, from the audit', function (string $reason
     'the post was deleted' => [BroadcastLaunchException::SOURCE_MISSING, 'Пост удалён или ссылка на него неверна'],
     'the content is protected' => [BroadcastLaunchException::SOURCE_PROTECTED, 'В канале запрещено сохранение содержимого'],
     'the channel vanished' => [BroadcastLaunchException::SOURCE_UNAVAILABLE, 'Бот перестал видеть канал'],
+    'the same refusal for everybody' => [BroadcastLaunchException::REPEATED_REFUSALS, 'Telegram отказывал в отправке каждого сообщения'],
+    'the insert never finished' => [BroadcastSweeper::REASON_EXPIRED, 'список получателей так и не был составлен'],
     'a reason nobody worded' => ['something_new', null],
 ]);
 
@@ -737,12 +740,18 @@ it('shows the stop reason of a cancel by an administrator, and none for a runnin
     Livewire::test(ViewBroadcast::class, ['record' => $broadcast->id])->assertSee('Причина остановки')->assertSee('Остановлено администратором.');
 });
 
-it('links the source post of a forward', function (): void {
+it('links the source post of a forward, absolute even when the link was typed without a scheme', function (): void {
     $forward = Broadcast::factory()->forward('https://t.me/muhrla_news/123')->create(['status' => BroadcastStatus::Sending, 'launched_at' => now(), 'recipient_count' => 0]);
 
     Livewire::test(ViewBroadcast::class, ['record' => $forward->id])
         ->assertSeeHtml('href="https://t.me/muhrla_news/123"')
         ->assertSee('Переслать пост канала');
+
+    $bare = Broadcast::factory()->forward('t.me/muhrla_news/123')->create(['status' => BroadcastStatus::Sending, 'launched_at' => now(), 'recipient_count' => 0]);
+
+    Livewire::test(ViewBroadcast::class, ['record' => $bare->id])
+        ->assertSeeHtml('href="https://t.me/muhrla_news/123"')
+        ->assertSee('t.me/muhrla_news/123');
 });
 
 it('shows the snapshot of the totals after the prune', function (): void {

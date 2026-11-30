@@ -12,6 +12,7 @@ declare(strict_types=1);
 use App\Domain\Broadcasts\Enums\BroadcastDeliveryStatus;
 use App\Domain\Broadcasts\Enums\BroadcastStatus;
 use App\Domain\Broadcasts\Exceptions\BroadcastLaunchException;
+use App\Domain\Broadcasts\Services\BroadcastEditor;
 use App\Domain\Broadcasts\Services\BroadcastGroupQuery;
 use App\Domain\Broadcasts\Services\BroadcastLauncher;
 use App\Domain\Broadcasts\Services\BroadcastSweeper;
@@ -25,6 +26,7 @@ use App\Models\TelegramGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -302,4 +304,116 @@ it('resumes an unfinished insert from the sweep without duplicating a row, and o
 it('runs broadcasts:sweep and broadcasts:prune from the console', function (): void {
     $this->artisan('broadcasts:sweep')->assertSuccessful();
     $this->artisan('broadcasts:prune')->assertSuccessful();
+});
+
+// --- a test send of the CURRENT content (fix after the review, docs/41 §10) ------------------------------------------------------
+
+/** @return array<string, mixed> a valid form of a message for BroadcastEditor */
+function launchForm(array $overrides = []): array
+{
+    return [
+        'title' => 'Новый раздел фраз',
+        'kind' => 'message',
+        'text' => ['ru' => 'В приложении появился раздел фраз!', 'uz' => 'Ilovada iboralar bo\'limi paydo bo\'ldi!'],
+        'image_path' => null,
+        'button' => null,
+        'to_learners' => true,
+        'to_groups' => false,
+        'audience' => ['plan' => 'all', 'locales' => [], 'course_ids' => [], 'region_codes' => [], 'onboarded_only' => true],
+        ...$overrides,
+    ];
+}
+
+/** A real PNG under `broadcasts/<40 characters>.png` of the fake disk, as the form stores an upload. */
+function launchPicture(string $name = 'A'): string
+{
+    $path = 'broadcasts/'.str_repeat($name, 40).'.png';
+    $png = UploadedFile::fake()->image('t.png', 50, 50);
+    Storage::disk('local')->put($path, (string) file_get_contents($png->getPathname()));
+
+    return $path;
+}
+
+it('needs a test send made after the last change of the content, and keeps the test sends over a new title, recipients or audience', function (array $before, array $after): void {
+    Queue::fake();
+    Storage::fake('local');
+    BroadcastFixtures::learners(1);
+    $editor = app(BroadcastEditor::class);
+    $launcher = app(BroadcastLauncher::class);
+    $admin = BroadcastFixtures::admin(null);
+
+    $broadcast = $editor->create(launchForm($before), $admin);
+    if ($broadcast->isForward()) {
+        $broadcast->forceFill(['source_chat_id' => -1001234567890])->save();
+    }
+    BroadcastFixtures::tested($broadcast);
+
+    // A value that needs the fake disk (the picture) is built here, inside the test.
+    $after = array_map(static fn (mixed $value): mixed => $value instanceof Closure ? $value() : $value, $after);
+    $editor->update($broadcast, launchForm($after));
+
+    expect(BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', true)->exists())->toBeFalse();
+    try {
+        $launcher->launch($broadcast->fresh(), $admin);
+        $this->fail('expected the launch to be refused');
+    } catch (BroadcastLaunchException $e) {
+        expect($e->reason)->toBe(BroadcastLaunchException::UNTESTED);
+    }
+    expect($broadcast->fresh()?->status)->toBe(BroadcastStatus::Draft);
+
+    // A new test send of the new content, and the launch goes.
+    if ($broadcast->fresh()?->isForward()) {
+        $broadcast->fresh()?->forceFill(['source_chat_id' => -1001234567890])->save();
+    }
+    BroadcastFixtures::tested($broadcast);
+    expect(launchBroadcast($broadcast->fresh()))->toBeTrue();
+})->with([
+    'the text' => [[], ['text' => ['ru' => 'Другой текст', 'uz' => 'Boshqa matn']]],
+    'the button' => [[], ['button' => ['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz/news']]],
+    'the button URL' => [['button' => ['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz/news']], ['button' => ['label' => ['ru' => 'Открыть', 'uz' => 'Ochish'], 'url' => 'https://muhrla.uz/other']]],
+    'the picture' => [[], ['image_path' => fn (): string => launchPicture()]],
+    'the kind' => [[], ['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/muhrla_news/123']],
+    'the source post' => [['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/muhrla_news/123'], ['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/muhrla_news/124']],
+    'the source channel' => [['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/muhrla_news/123'], ['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/other_news/123']],
+]);
+
+it('keeps the test sends when the title, the recipients, the audience or only the spelling of the link change', function (array $before, array $after): void {
+    Queue::fake();
+    BroadcastFixtures::learners(1);
+    $editor = app(BroadcastEditor::class);
+    $admin = BroadcastFixtures::admin(null);
+
+    $broadcast = $editor->create(launchForm($before), $admin);
+    if ($broadcast->isForward()) {
+        $broadcast->forceFill(['source_chat_id' => -1001234567890])->save();
+    }
+    BroadcastFixtures::tested($broadcast);
+
+    $editor->update($broadcast, launchForm($after));
+
+    expect(BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', true)->count())->toBe(1)
+        ->and(launchBroadcast($broadcast->fresh()))->toBeTrue();
+})->with([
+    'the title' => [[], ['title' => 'Переименовано после теста']],
+    'the recipients' => [[], ['to_groups' => true]],
+    'the audience' => [[], ['audience' => ['plan' => 'pro', 'locales' => ['uz'], 'course_ids' => [], 'region_codes' => [], 'onboarded_only' => true]]],
+    'the spelling of the link' => [['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 'https://t.me/muhrla_news/123'], ['kind' => 'forward', 'text' => null, 'button' => null, 'source_url' => 't.me/muhrla_news/123?single']],
+]);
+
+it('refuses to launch a forward whose channel id no test send stored, as untested', function (): void {
+    Queue::fake();
+    BroadcastFixtures::learners(1);
+    $unverified = Broadcast::factory()->forward(sourceChatId: null)->create();
+    BroadcastFixtures::tested($unverified);
+
+    try {
+        launchBroadcast($unverified);
+        $this->fail('expected the launch to be refused');
+    } catch (BroadcastLaunchException $e) {
+        expect($e->reason)->toBe(BroadcastLaunchException::UNTESTED);
+    }
+    expect($unverified->fresh()?->status)->toBe(BroadcastStatus::Draft);
+
+    $unverified->forceFill(['source_chat_id' => -1001234567890])->save();
+    expect(launchBroadcast($unverified->fresh()))->toBeTrue();
 });

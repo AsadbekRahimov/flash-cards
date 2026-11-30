@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Broadcasts\Enums\BroadcastKind;
 use App\Domain\Broadcasts\Enums\BroadcastStatus;
+use App\Domain\Broadcasts\Support\PostLink;
 use Database\Factories\BroadcastFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -111,5 +112,11 @@ class Broadcast extends Model
     public function hasPicture(): bool
     {
         return ! $this->isForward() && ($this->image_file_id !== null || ($this->image_path !== null && $this->image_path !== ''));
+    }
+
+    /** The link to the source post as an absolute `href` (`source_url` is stored as typed, maybe without `https://`); null when it is no post link. */
+    public function sourceHref(): ?string
+    {
+        return $this->source_url === null ? null : PostLink::parse($this->source_url)?->href();
     }
 }

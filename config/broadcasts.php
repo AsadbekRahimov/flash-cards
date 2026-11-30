@@ -34,6 +34,11 @@ return [
     // Learner / group ids per INSERT of the launch (a range of ids).
     'insert_chunk' => (int) env('BROADCASTS_INSERT_CHUNK', 2000),
 
+    // The fuse of a batch: this many messages in a row refused by Telegram with one and the same 4xx (a button URL it rejects, ...)
+    // stop the broadcast (`repeated_refusals`, reported once) instead of failing every row. Counted within one batch, reset by a
+    // delivered message; keep it below `batch_size`. 0 = off.
+    'max_repeated_refusals' => (int) env('BROADCASTS_MAX_REPEATED_REFUSALS', 20),
+
     // The picture: JPEG or PNG, at most this many KB, on the private disk `local` under `broadcasts/`.
     'image_max_kb' => (int) env('BROADCASTS_IMAGE_MAX_KB', 5120),
 

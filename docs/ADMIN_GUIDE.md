@@ -1097,8 +1097,9 @@ teachers and centers do not.
 3. **Save** and look at the **preview** (the text and the button in both languages).
 4. **«Отправить себе»**: the saved announcement goes to your own Telegram (link it in your profile first, then open the bot and press
    Start). For a forward this also checks the channel: the bot sees it, is its administrator, and the post exists — otherwise a clear
-   message says what to fix. **An announcement cannot be launched without at least one test send that arrived.** If you change it
-   afterwards, send it to yourself again.
+   message says what to fix. **An announcement cannot be launched without a test send that arrived after the last change of its
+   content**: changing the kind, the text, the picture, the button or the link to the post removes the earlier test sends, so send it to
+   yourself again (a new title, other recipients or another audience do not need a new test).
 5. **«Запустить»**: the dialog names how many learners and how many groups will get it. After the launch only the title can change.
    The sending is gradual (at most 15 messages a second, shared with every other mass sending, and it yields to the other messages of
    the bot). **Do not launch it while a poll is still going out** — both slow down (about twice as long, the voice tasks wait too);
@@ -1110,7 +1111,9 @@ teachers and centers do not.
 **Status** («Статус рассылки» on the announcement; refreshes itself every 10 seconds while it is going out): the learners and the groups
 apart — recipients, sent, skipped, blocked the bot / the bot was removed from the group, errors, unknown (Telegram did not answer — such
 a message is never sent again), still waiting. Test sends are not counted. If it was stopped, the page says why: by an administrator, the
-picture file is gone, the post was deleted, the channel forbids saving its content, or the bot no longer sees the channel. After 180 days
+picture file is gone, the post was deleted, the channel forbids saving its content, the bot no longer sees the channel (or is no longer
+its administrator), Telegram refused every message the same way (`BROADCASTS_MAX_REPEATED_REFUSALS` in a row - check the text, the
+picture and the button address), or the recipients could not be listed within the deadline. After 180 days
 the delivery rows are deleted (`broadcasts:prune`, nightly, `BROADCASTS_RETENTION_DAYS`); the numbers stay.
 
 **If something goes wrong.** «Telegram не доставил сообщение» on the test send — open the bot and press Start. «Добавьте бота

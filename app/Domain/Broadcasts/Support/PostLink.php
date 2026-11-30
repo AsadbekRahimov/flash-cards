@@ -25,6 +25,12 @@ final readonly class PostLink
         public string $url,
     ) {}
 
+    /** The link as an `href`: the URL as typed, with `https://` in front when it came without a scheme (`t.me/x/1` is relative otherwise). */
+    public function href(): string
+    {
+        return self::withScheme(trim($this->url));
+    }
+
     public static function parse(string $url): ?self
     {
         $url = trim($url);
@@ -32,7 +38,7 @@ final readonly class PostLink
             return null;
         }
 
-        $withScheme = preg_match('~^[a-z][a-z0-9+.-]*://~i', $url) === 1 ? $url : 'https://'.$url;
+        $withScheme = self::withScheme($url);
         $parts = parse_url($withScheme);
         if (! is_array($parts) || ! in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)) {
             return null;
@@ -76,5 +82,10 @@ final readonly class PostLink
         }
 
         return new self($chat, (int) end($numbers), $private, $url);
+    }
+
+    private static function withScheme(string $url): string
+    {
+        return preg_match('~^[a-z][a-z0-9+.-]*://~i', $url) === 1 ? $url : 'https://'.$url;
     }
 }

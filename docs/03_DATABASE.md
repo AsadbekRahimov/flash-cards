@@ -1763,8 +1763,8 @@ unique `open_challenger_id WHERE NOT NULL` («один открытый вызо
 | status | string(10) default `pending` | `pending`, `sending`, `sent`, `skipped`, `forbidden`, `failed`, `unknown`; CHECK |
 | message_id | bigint nullable | |
 | sent_at | timestamp nullable | |
-| error_code | string(40) nullable | `unreachable`, `cancelled`, `stopped`, `expired`, `stuck`, `transport`, `http_<код>`, причины 403 (`bot_blocked`, `not_started`, `user_deactivated`, `chat_not_found`, `forbidden`), причины остановки (`image_missing`, `source_missing`, `source_protected`, `source_unavailable`) |
-| claimed_at | timestamp nullable | аренда пачки / момент шага `pending → sending`, как `poll_deliveries.claimed_at` (§2.74); без индекса |
+| error_code | string(40) nullable | `unreachable`, `cancelled`, `stopped`, `expired` (срок рассылки, в т. ч. остановка sweep'ом незаконченной вставки), `stuck`, `transport`, `http_<код>`, причины 403 (`bot_blocked`, `not_started`, `user_deactivated`, `chat_not_found`, `forbidden`), причины остановки (`image_missing`, `source_missing`, `source_protected`, `source_unavailable`, `repeated_refusals`) |
+| claimed_at | timestamp nullable | аренда пачки / момент шага `pending → sending`, как `poll_deliveries.claimed_at` (§2.74); без индекса. У строки группы после 429 — «парковка»: `claimed_at = now + retry_after − lease_seconds`, аренда истекает ровно в `retry_after` (docs/41 §2.3) |
 
 **Индексы:**
 - unique `(broadcast_id, learner_id)` и unique `(broadcast_id, telegram_group_id)` — одна доставка на получателя и объявление, цели

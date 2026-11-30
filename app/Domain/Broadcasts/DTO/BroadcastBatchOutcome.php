@@ -19,11 +19,13 @@ final readonly class BroadcastBatchOutcome
         public int $failed = 0,
         public int $unknown = 0,
         public int $released = 0,
+        /** Rows of groups refused by the group's own flood limit (429), left with a lease until `retry_after`. */
+        public int $parked = 0,
         public bool $more = false,
         public int $delaySeconds = 0,
     ) {}
 
-    /** @return array{sent: int, skipped: int, forbidden: int, failed: int, unknown: int, released: int, more: bool, delay: int} */
+    /** @return array{sent: int, skipped: int, forbidden: int, failed: int, unknown: int, released: int, parked: int, more: bool, delay: int} */
     public function toArray(): array
     {
         return [
@@ -33,6 +35,7 @@ final readonly class BroadcastBatchOutcome
             'failed' => $this->failed,
             'unknown' => $this->unknown,
             'released' => $this->released,
+            'parked' => $this->parked,
             'more' => $this->more,
             'delay' => $this->delaySeconds,
         ];

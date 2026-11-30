@@ -25,6 +25,7 @@ use App\Domain\Telegram\DTO\ChatInfo;
 use App\Domain\Telegram\DTO\ChatMemberInfo;
 use App\Domain\Telegram\DTO\PhotoSource;
 use App\Domain\Telegram\Exceptions\TelegramApiException;
+use App\Domain\Telegram\Exceptions\TelegramRateLimitedException;
 use App\Domain\Telegram\Services\TelegramMessageRateLimiter;
 use App\Jobs\SendBroadcastBatchJob;
 use App\Models\AuditLog;
@@ -756,4 +757,270 @@ it('goes on past a row purged with its learner in the middle of a batch', functi
     expect($outcome->sent)->toBe(2)
         ->and($rows[2]->fresh()?->status)->toBe(BroadcastDeliveryStatus::Sent)
         ->and(BroadcastDelivery::query()->find($rows[1]->id))->toBeNull();
+});
+
+// --- fixes after the review (docs/41 §10): the source probe, the fuse, the parked group row, the test send ---------------------
+
+/** @return Broadcast a launched forward of `$learners` learners and `$groups` groups whose source channel is `-100777` */
+function launchedForward(int $learners, int $groups = 0): Broadcast
+{
+    return BroadcastFixtures::launched($learners, ['kind' => 'forward', 'text' => null, 'source_url' => 'https://t.me/muhrla_news/123', 'source_chat' => '@muhrla_news', 'source_message_id' => 123, 'source_chat_id' => -100777], $groups);
+}
+
+it('halts a forward on a 403 of any wording when the bot is no longer an admin of the channel: nobody marked, no group disabled', function (): void {
+    $broadcast = launchedForward(2, 2);
+    $rows = BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', false)->orderBy('id')->get();
+    $this->tg->failSends = 1;
+    $this->tg->failSendsForbidden = 'forbidden'; // "Forbidden: bot was kicked from the channel chat"
+    $this->tg->chatMembersByUser[123456789] = new ChatMemberInfo('left', false);
+    Exceptions::fake();
+
+    $outcome = broadcastBatch($broadcast);
+
+    expect($outcome->more)->toBeFalse()->and($outcome->forbidden)->toBe(0)->and($outcome->skipped)->toBe(1)->and($outcome->sent)->toBe(0)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Cancelled)
+        ->and(broadcastStatuses($broadcast))->toBe(['skipped', 'skipped', 'skipped', 'skipped'])
+        ->and(BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', false)->pluck('error_code')->unique()->values()->all())->toBe(['source_unavailable'])
+        ->and(Learner::query()->whereNotNull('dm_blocked_at')->count())->toBe(0)
+        ->and(TelegramGroup::query()->where('status', 'active')->count())->toBe(2)
+        ->and($this->tg->chatLookups)->toBe([-100777])
+        ->and($this->tg->chatMemberLookups)->toBe([['chat_id' => -100777, 'user_id' => 123456789]])
+        ->and($this->tg->forwards)->toBe([])
+        ->and(AuditLog::query()->where('action', BroadcastLauncher::AUDIT_CANCELLED)->where('entity_id', $broadcast->id)->sole()->meta)->toBe(['from' => 'sending', 'reason' => 'source_unavailable']);
+    Exceptions::assertReportedCount(1);
+    expect($rows[0]->fresh()?->status)->toBe(BroadcastDeliveryStatus::Skipped);
+
+    // The same when the channel is gone for the bot altogether, or turned out not to be a channel.
+    unset($this->tg->chatMembersByUser[123456789]);
+    foreach ([TelegramApiException::apiError('Bad Request: chat not found', 400), new ChatInfo(-100777, 'supergroup', 'A group')] as $answer) {
+        $this->tg->chats['-100777'] = $answer;
+        $this->tg->failSends = 1;
+        $this->tg->failSendsForbidden = 'forbidden';
+        $again = launchedForward(1, 1);
+
+        broadcastBatch($again);
+
+        expect($again->fresh()?->status)->toBe(BroadcastStatus::Cancelled)
+            ->and(Learner::query()->whereNotNull('dm_blocked_at')->count())->toBe(0)
+            ->and(TelegramGroup::query()->where('status', 'disabled')->count())->toBe(0);
+    }
+});
+
+it('marks the recipient on a 403 of a forward while the source is there, asking the source once per batch and again after a few', function (): void {
+    $broadcast = launchedForward(2, 1);
+    $rows = BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', false)->orderBy('id')->get();
+    $this->tg->failSends = 3;
+    $this->tg->failSendsForbidden = 'forbidden';
+
+    $outcome = broadcastBatch($broadcast);
+
+    expect($outcome->forbidden)->toBe(3)->and($outcome->sent)->toBe(0)->and($outcome->more)->toBeTrue()
+        ->and($rows[0]->fresh()?->status)->toBe(BroadcastDeliveryStatus::Forbidden)
+        ->and(Learner::query()->find($rows[0]->learner_id)?->dm_blocked_reason)->toBe('forbidden')
+        ->and(Learner::query()->find($rows[1]->learner_id)?->dm_blocked_at)->not->toBeNull()
+        ->and(TelegramGroup::query()->find($rows[2]->telegram_group_id)?->status)->toBe('disabled')
+        // One probe (getChat + the bot's getChatMember) answered all three refusals of the batch.
+        ->and($this->tg->chatLookups)->toBe([-100777])
+        ->and($this->tg->chatMemberLookups)->toHaveCount(1)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sending);
+    expect(broadcastBatch($broadcast)->more)->toBeFalse()->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sent);
+
+    // A verdict "there" is not trusted for the whole batch blindly: after REPROBE_AFTER more doubtful refusals the source is asked again.
+    $this->tg->chatLookups = [];
+    $many = launchedForward(5);
+    $this->tg->failSends = 5;
+    $this->tg->failSendsForbidden = 'chat_not_found';
+
+    expect(broadcastBatch($many)->forbidden)->toBe(5)->and($this->tg->chatLookups)->toBe([-100777, -100777]);
+});
+
+it('leaves the row pending and comes back later when the source check gets no answer (a 429, a timeout): no halt, nobody marked', function (): void {
+    $broadcast = launchedForward(3);
+    $this->tg->failSends = 1;
+    $this->tg->failSendsForbidden = 'chat_not_found';
+    $this->tg->chats['-100777'] = new TelegramRateLimitedException(5, 'getChat');
+    Exceptions::fake();
+
+    $outcome = broadcastBatch($broadcast);
+
+    expect($outcome->sent)->toBe(0)->and($outcome->forbidden)->toBe(0)->and($outcome->skipped)->toBe(0)
+        ->and($outcome->released)->toBe(3)->and($outcome->more)->toBeTrue()->and($outcome->delaySeconds)->toBeGreaterThanOrEqual(1)
+        ->and(broadcastStatuses($broadcast))->toBe(['pending', 'pending', 'pending'])
+        ->and(BroadcastDelivery::query()->where('is_test', false)->whereNotNull('claimed_at')->count())->toBe(0)
+        ->and(Learner::query()->whereNotNull('dm_blocked_at')->count())->toBe(0)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sending);
+    Exceptions::assertNothingReported();
+
+    // A transport error of the check: the same.
+    $this->tg->failSends = 1;
+    $this->tg->chats['-100777'] = new TelegramApiException('cURL error 28: Operation timed out');
+    $second = broadcastBatch($broadcast);
+    expect($second->released)->toBe(3)->and($second->more)->toBeTrue()
+        ->and(broadcastStatuses($broadcast))->toBe(['pending', 'pending', 'pending'])
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sending);
+
+    // The channel answers again: the broadcast goes on, every learner gets the post once.
+    unset($this->tg->chats['-100777']);
+    broadcastBatch($broadcast);
+    broadcastBatch($broadcast);
+    expect($this->tg->forwards)->toHaveCount(3)->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sent);
+    Exceptions::assertNothingReported();
+});
+
+it('stops a broadcast Telegram refuses the same way N times in a row, reported once, and reports a distinct refusal once per batch', function (): void {
+    config(['broadcasts.max_repeated_refusals' => 3]);
+    $broadcast = BroadcastFixtures::launched(6, [], 0);
+    $this->tg->failSends = 3;
+    $this->tg->failSendsBadRequest = 'BUTTON_URL_INVALID';
+    Exceptions::fake();
+    Queue::fake();
+
+    $outcome = broadcastBatch($broadcast);
+
+    expect($outcome->more)->toBeFalse()->and($outcome->failed)->toBe(3)->and($outcome->sent)->toBe(0)
+        ->and(broadcastStatuses($broadcast))->toBe(['failed', 'failed', 'failed', 'skipped', 'skipped', 'skipped'])
+        ->and(BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('status', 'skipped')->pluck('error_code')->unique()->values()->all())->toBe(['repeated_refusals'])
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Cancelled)
+        ->and(AuditLog::query()->where('action', BroadcastLauncher::AUDIT_CANCELLED)->where('entity_id', $broadcast->id)->sole()->meta)->toBe(['from' => 'sending', 'reason' => 'repeated_refusals'])
+        ->and($this->tg->textMessages)->toBe([]);
+    // One event: the halt, carrying the refusal as its cause - not one per row.
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), 'repeated_refusals') && $e->getPrevious() instanceof TelegramApiException);
+    expect(broadcastBatch($broadcast)->more)->toBeFalse();
+    Queue::assertNothingPushed();
+});
+
+it('does not trip the fuse when a delivered message breaks the run or two refusals alternate, and reports each distinct refusal once per batch', function (): void {
+    config(['broadcasts.max_repeated_refusals' => 3]);
+    Exceptions::fake();
+    $mixed = BroadcastFixtures::launched(6);
+    $sends = 0;
+    $this->tg->beforeSend = function () use (&$sends): void {
+        $sends++;
+        if ($sends === 1 || $sends === 2) {
+            $this->tg->failSends = 1;
+            $this->tg->failSendsBadRequest = 'BUTTON_URL_INVALID';
+        } elseif ($sends === 4 || $sends === 6) {
+            $this->tg->failSends = 1;
+            $this->tg->failSendsBadRequest = 'have no rights to send a message';
+        }
+    };
+
+    $outcome = broadcastBatch($mixed);
+
+    expect($outcome->failed)->toBe(4)->and($outcome->sent)->toBe(2)->and($outcome->more)->toBeTrue()
+        ->and($mixed->fresh()?->status)->toBe(BroadcastStatus::Sending)
+        ->and(broadcastStatuses($mixed))->toBe(['failed', 'failed', 'sent', 'failed', 'sent', 'failed']);
+    Exceptions::assertReportedCount(2);
+});
+
+it('parks a group row refused by the group\'s own flood limit until retry_after, goes on with the rest, and no chain takes it before', function (): void {
+    config(['broadcasts.lease_seconds' => 300]);
+    $broadcast = BroadcastFixtures::launched(2, [], 2);
+    $rows = BroadcastDelivery::query()->where('broadcast_id', $broadcast->id)->where('is_test', false)->orderBy('id')->get();
+    $now = CarbonImmutable::now()->utc()->startOfSecond();
+    $sends = 0;
+    $this->tg->beforeSend = function () use (&$sends): void {
+        // The first group (the third row) is refused by its 20/min: Telegram says come back in 30 s.
+        if (++$sends === 3) {
+            $this->tg->failSends = 1;
+            $this->tg->failSendsRetryAfter = 30;
+        }
+    };
+    Queue::fake();
+
+    $outcome = broadcastBatch($broadcast, $now);
+
+    expect($outcome->sent)->toBe(3)->and($outcome->parked)->toBe(1)->and($outcome->released)->toBe(0)
+        ->and($outcome->more)->toBeTrue()->and($outcome->delaySeconds)->toBe(0)
+        ->and(broadcastStatuses($broadcast))->toBe(['sent', 'sent', 'pending', 'sent'])
+        // The lease of the parked row runs out exactly at retry_after.
+        ->and($rows[2]->fresh()?->claimed_at?->toIso8601String())->toBe($now->addSeconds(30)->subSeconds(300)->toIso8601String())
+        ->and(TelegramGroup::query()->find($rows[2]->telegram_group_id)?->status)->toBe('active');
+
+    // Another chain 10 s later finds nothing to lease, does not finish the broadcast, and comes back when the park ends.
+    $other = broadcastBatch($broadcast, $now->addSeconds(10));
+    expect($other->sent)->toBe(0)->and($other->more)->toBeTrue()->and($other->delaySeconds)->toBe(21)
+        ->and($rows[2]->fresh()?->status)->toBe(BroadcastDeliveryStatus::Pending)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sending)
+        ->and($this->tg->textMessages)->toHaveCount(3);
+    // The sweep sees a live lease: it starts no extra chain.
+    expect(app(BroadcastSweeper::class)->sweep($now->addSeconds(10))['restarted'])->toBe(0);
+    Queue::assertNothingPushed();
+
+    // After retry_after the row is taken and sent once; the broadcast finishes.
+    expect(broadcastBatch($broadcast, $now->addSeconds(31))->sent)->toBe(1)
+        ->and(broadcastBatch($broadcast, $now->addSeconds(32))->more)->toBeFalse()
+        ->and($this->tg->textMessages)->toHaveCount(4)
+        ->and(count(array_unique(broadcastChats($this->tg))))->toBe(4)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Sent);
+});
+
+it('does not close the administrator\'s DM on a 403 of a test forward unless the source is proven to be there', function (): void {
+    $admin = BroadcastFixtures::admin(777000111);
+    // The administrator is a learner too: a wrong verdict would show up as `dm_blocked_at` here.
+    $asLearner = Learner::factory()->onboarded()->create(['telegram_user_id' => 777000111]);
+    $this->tg->chats['@muhrla_news'] = new ChatInfo(-100777, 'channel', 'Muhrla News', 'muhrla_news');
+    $this->tg->chatMembersByUser[123456789] = new ChatMemberInfo('administrator', true);
+
+    // The bot is thrown out of the channel between the check and the forward: the source, not the administrator.
+    $kicked = Broadcast::factory()->forward()->create();
+    $this->tg->beforeSend = function (): void {
+        $this->tg->failSends = 1;
+        $this->tg->failSendsForbidden = 'forbidden';
+        $this->tg->chatMembersByUser[123456789] = new ChatMemberInfo('left', false);
+    };
+    try {
+        app(BroadcastTestSender::class)->send($kicked, $admin);
+        $this->fail('expected a refusal');
+    } catch (BroadcastLaunchException $e) {
+        expect($e->reason)->toBe(BroadcastLaunchException::SOURCE_UNAVAILABLE);
+    }
+    expect(BroadcastDelivery::query()->where('broadcast_id', $kicked->id)->sole()->status)->toBe(BroadcastDeliveryStatus::Failed)
+        ->and(BroadcastDelivery::query()->where('broadcast_id', $kicked->id)->sole()->error_code)->toBe('source_unavailable')
+        ->and($asLearner->fresh()?->dm_blocked_at)->toBeNull();
+
+    // The check itself gets no answer: the row says "did not reach", the DM is left as it is.
+    $this->tg->chatMembersByUser[123456789] = new ChatMemberInfo('administrator', true);
+    $undecided = Broadcast::factory()->forward()->create();
+    $this->tg->beforeSend = function (): void {
+        $this->tg->failSends = 1;
+        $this->tg->failSendsForbidden = 'chat_not_found';
+        $this->tg->chats['-100777'] = new TelegramRateLimitedException(3, 'getChat');
+    };
+    $delivery = app(BroadcastTestSender::class)->send($undecided, $admin);
+    expect($delivery->status)->toBe(BroadcastDeliveryStatus::Forbidden)->and($delivery->error_code)->toBe('chat_not_found')
+        ->and($asLearner->fresh()?->dm_blocked_at)->toBeNull();
+
+    // The source is there: the refusal is the administrator's own chat.
+    unset($this->tg->chats['-100777']);
+    $theirs = Broadcast::factory()->forward()->create();
+    $this->tg->beforeSend = function (): void {
+        $this->tg->failSends = 1;
+        $this->tg->failSendsForbidden = 'forbidden';
+    };
+    $delivery = app(BroadcastTestSender::class)->send($theirs, $admin);
+    expect($delivery->status)->toBe(BroadcastDeliveryStatus::Forbidden)
+        ->and($asLearner->fresh()?->dm_blocked_reason)->toBe('forbidden');
+});
+
+it('stops a broadcast whose recipients were never inserted by the deadline, with the reason, once', function (): void {
+    BroadcastFixtures::learners(1);
+    $broadcast = BroadcastFixtures::broadcast();
+    $broadcast->forceFill(['status' => BroadcastStatus::Sending, 'launched_at' => now()->subHours(25), 'recipient_count' => null])->save();
+    Exceptions::fake();
+    Queue::fake();
+
+    $out = app(BroadcastSweeper::class)->sweep();
+
+    expect($out['halted'])->toBe(1)->and($out['resumed'])->toBe(0)
+        ->and($broadcast->fresh()?->status)->toBe(BroadcastStatus::Cancelled)
+        ->and($broadcast->fresh()?->finished_at)->not->toBeNull()
+        ->and($broadcast->fresh()?->recipient_count)->toBeNull()
+        ->and(AuditLog::query()->where('action', BroadcastLauncher::AUDIT_CANCELLED)->where('entity_id', $broadcast->id)->sole()->meta)->toBe(['from' => 'sending', 'reason' => 'expired']);
+    Exceptions::assertReportedCount(1);
+    Queue::assertNothingPushed();
+
+    expect(app(BroadcastSweeper::class)->sweep()['halted'])->toBe(0);
+    Exceptions::assertReportedCount(1);
 });

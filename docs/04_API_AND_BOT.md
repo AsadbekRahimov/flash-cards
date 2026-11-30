@@ -2679,16 +2679,23 @@ URL TWA: `https://lexiflow.example.com/twa/training/123` (для экзамен�
   `source_invalid`, `source_unavailable`, `source_not_channel`, `not_channel_admin`, `source_missing` («message to forward not found»),
   `source_protected` («message can't be forwarded»). Пост-альбом: ссылка указывает на одно сообщение, пересылается **только оно**.
   Пост удалён или канал пропал посреди рассылки — остановка (`cancelled` без пользователя, аудит `broadcast.cancelled` с `reason`, остаток
-  `skipped`); ответ 400 «chat not found» на пересылке неоднозначен, поэтому отправитель один раз вызывает `getChat(источник)`: канал жив —
-  это получатель (`forbidden`), канал недоступен — остановка `source_unavailable`, ученик недоступным **не** помечается.
+  `skipped`); отказ `forwardMessage` не называет чат (400 «chat not found», 403 «bot was kicked from the channel chat»), поэтому любой
+  `TelegramForbiddenException`, кроме однозначных `bot_blocked` / `not_started` / `user_deactivated`, сначала проходит проверку источника
+  (`getChat` + `getChatMember` бота, вердикт на пачку): канал на месте — это получатель (`forbidden`), недоступен (определённый 4xx) —
+  остановка `source_unavailable`, ученик / группа **не** помечаются; проверка без ответа (429, транспорт) — строка ждёт, рассылка идёт
+  дальше. Запуск требует тестовую отправку, сделанную после последней правки содержимого (редактор удаляет тестовые строки при правке
+  вида, текста, картинки, кнопки или поста), и для пересылки — записанный проверкой `source_chat_id`. Предохранитель:
+  `BROADCASTS_MAX_REPEATED_REFUSALS` (20) подряд одинаковых 4xx — остановка `repeated_refusals` с одним событием в Sentry (docs/41 §10).
 - **Язык получателя.** Ученику — `interface_locale` на момент вставки строки (`ru`/`uz`, иначе `ru`). **Группе — `meta.locale`, если он задан
   в `/admin` → Telegram-группы, иначе язык платформы по умолчанию (`localization.default` = `ru`)** (`LocaleResolver::forGroup()`): то же
   правило, по которому группа получает приветствие, карточки кубка и караван. Язык большинства участников не определяется, оба языка
   одним сообщением не шлются.
 - **Какие группы получают** (`BroadcastGroupQuery::eligibleSql`, одно определение для предпросмотра, вставки и шага к `sending`): `status = 'active'`
   и `bot_status` не `left` / `kicked` (`NULL` допускается). `pending` и `disabled` не получают. 403 / «chat not found» → строка `forbidden`,
-  группа `disabled` (`GroupBotRemoval`, как у остальных групповых отправителей docs/34 §4в п. 3); миграция в супергруппу — клиент переносит
-  группу и повторяет отправку один раз (B.7a); «нет прав писать» (400) — `failed` `http_400`, группа не отключается.
+  группа `disabled` (`GroupBotRemoval`, как у остальных групповых отправителей docs/34 §4в п. 3; при пересылке — только если канал-источник
+  на месте); миграция в супергруппу — клиент переносит группу и повторяет отправку один раз (B.7a); «нет прав писать» (400) — `failed`
+  `http_400`, группа не отключается; 429 из группы (лимит чата, не бота) — строка «паркуется» до `retry_after` (аренда истекает ровно тогда),
+  пачка продолжается со следующей строки (docs/41 §2.3).
 - **Клиент.** `forwardMessage` и `getChat(int|string): ChatInfo {id, type, title, username}` добавлены в `TelegramClient`; отказ `getChat` — всегда
   `TelegramApiException` (это не отправка получателю, в `TelegramForbiddenException` не отображается).
 - **Аудит.** `broadcast.launched` (`kind`, `to_learners`, `to_groups`, `audience`), `broadcast.cancelled` (`from`; при остановке «изнутри» — `reason`).

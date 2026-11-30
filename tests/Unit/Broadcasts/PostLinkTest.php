@@ -67,3 +67,13 @@ it('refuses what is not a link to a post', function (string $url): void {
     'spaces' => '   ',
     'too long' => 'https://t.me/muhrla_news/'.str_repeat('1', 300),
 ]);
+
+it('gives the link as an absolute href, adding https:// only when the link came without a scheme', function (string $url, string $href): void {
+    expect(PostLink::parse($url)?->href())->toBe($href);
+})->with([
+    'bare' => ['t.me/muhrla_news/123', 'https://t.me/muhrla_news/123'],
+    'bare with spaces' => ['  t.me/muhrla_news/123 ', 'https://t.me/muhrla_news/123'],
+    'https kept' => ['https://t.me/muhrla_news/123?single', 'https://t.me/muhrla_news/123?single'],
+    'http kept' => ['http://telegram.me/muhrla_news/123', 'http://telegram.me/muhrla_news/123'],
+    'private' => ['t.me/c/1234567890/77', 'https://t.me/c/1234567890/77'],
+]);

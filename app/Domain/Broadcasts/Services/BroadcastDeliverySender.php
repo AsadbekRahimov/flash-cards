@@ -6,6 +6,7 @@ namespace App\Domain\Broadcasts\Services;
 
 use App\Domain\Broadcasts\DTO\BroadcastBatchOutcome;
 use App\Domain\Broadcasts\Enums\BroadcastStatus;
+use App\Domain\Broadcasts\Enums\SourceState;
 use App\Domain\Broadcasts\Exceptions\BroadcastLaunchException;
 use App\Domain\Polls\Services\PollAudienceQuery;
 use App\Domain\Polls\Services\PollDeliverySender;
@@ -38,24 +39,39 @@ use RuntimeException;
  *     - shared with the poll broadcasts, none while any other sender is refused), then **the step to `sending`** (1 statement):
  *     `status = 'pending'` AND the broadcast is still `sending` AND the learner is still reachable / the group still eligible. This
  *     conditional UPDATE is what makes the send unique. Then the Telegram call, then the **result** (1 statement).
- *  3. A 429: the row goes back to `pending`, the rest of the lease is released, the job comes back after `retry_after`. A transport
- *     error: the row is `unknown`, the lease released, the exception thrown. No slot / budget spent: the lease is released, a fresh
- *     job goes on.
- *  4. Nothing left to lease: `sending → sent` when no non-test row is `pending` or `sending` any more (1 statement).
+ *  3. A 429 in a private chat (the bot's budget): the row goes back to `pending`, the rest of the lease is released, the job comes back
+ *     after `retry_after`. A 429 in a GROUP (the chat's own 20/min): the row is parked - its lease is set to run out at `retry_after`
+ *     so no chain takes it before - and the batch goes on with the next row ({@see park()}). A transport error: the row is `unknown`,
+ *     the lease released, the exception thrown. No slot / budget spent: the lease is released, a fresh job goes on.
+ *  4. Nothing left to lease: `sending → sent` when no non-test row is `pending` or `sending` any more (1 statement); else, if parked or
+ *     leased rows are still `pending`, the chain comes back when the earliest lease runs out ({@see nextLeaseEnd()}).
  *  5. The broadcast cannot go on by itself - the picture is gone and Telegram has no `file_id`, the source post was deleted or
- *     cannot be forwarded, the source channel vanished - it stops for good ({@see BroadcastLauncher::halt()}), reported once.
+ *     cannot be forwarded, the source channel vanished, or Telegram refuses every message alike ({@see MAX_REPEATED_REFUSALS}) - it
+ *     stops for good ({@see BroadcastLauncher::halt()}), reported once.
  *
- * `forwardMessage` answers 400 "chat not found" for the recipient AND for the source alike: on that answer the source is checked
- * once ({@see BroadcastSourceChecker::available()}) - a vanished channel halts the broadcast and marks nobody unreachable.
+ * A refusal of `forwardMessage` names no chat: a 403 "bot was kicked from the channel chat" or a 400 "chat not found" may be about the
+ * recipient OR about the source. Only `bot_blocked`, `not_started` and `user_deactivated` are the recipient's beyond doubt
+ * ({@see BroadcastSourceChecker::aboutRecipient()}); for every other reason the source is probed ({@see BroadcastSourceChecker::probe()},
+ * the verdict kept for the batch and asked again after {@see REPROBE_AFTER} such refusals): gone → the broadcast halts and nobody is
+ * marked; there → the recipient is; no answer → the row waits, the chain goes on after a short delay.
  *
- * Statements: 2 per message + at most 4 per batch (the broadcast, the lease, the release, the finish) - a test pins it.
- * The status literals in the SQL are constants on purpose (never bindings): the planner proves the partial index from them.
+ * Reports: a definite refusal of one message (`failed`) is reported once per distinct refusal and batch, at the end of the batch; the
+ * refusal that tripped the fuse is reported by the halt alone.
+ *
+ * Statements: 2 per message + at most 5 per batch (the broadcast, the lease, the release, the finish, the next lease end) - a test pins
+ * it. The status literals in the SQL are constants on purpose (never bindings): the planner proves the partial index from them.
  */
 #[Scoped]
 final class BroadcastDeliverySender
 {
     /** The log source of a group's 403 ({@see GroupBotRemoval}). */
     public const SOURCE = 'broadcast';
+
+    /** The source verdict `Available` of a batch is asked again after this many more refusals that might be the source's. */
+    public const REPROBE_AFTER = 3;
+
+    /** The default of `broadcasts.max_repeated_refusals` (docs/41 §4.4). */
+    public const MAX_REPEATED_REFUSALS = 20;
 
     public function __construct(
         private readonly TelegramClient $telegram,
@@ -73,7 +89,8 @@ final class BroadcastDeliverySender
         $deadline = hrtime(true) + max(0, $budgetSeconds) * 1_000_000_000;
         $maxWaitMs = max(0, (int) config('telegram.outbound.sync_wait_ms', 2000));
         $ceiling = (int) config('broadcasts.send_per_second', 15);
-        $count = ['sent' => 0, 'skipped' => 0, 'forbidden' => 0, 'failed' => 0, 'unknown' => 0, 'released' => 0];
+        $maxRepeated = max(0, (int) config('broadcasts.max_repeated_refusals', self::MAX_REPEATED_REFUSALS));
+        $count = ['sent' => 0, 'skipped' => 0, 'forbidden' => 0, 'failed' => 0, 'unknown' => 0, 'released' => 0, 'parked' => 0];
 
         /** @var Broadcast|null $broadcast */
         $broadcast = Broadcast::query()->find($broadcastId);
@@ -88,108 +105,174 @@ final class BroadcastDeliverySender
         $leasedAt = $clock()->startOfSecond();
         $rows = $this->lease($broadcastId, $leasedAt);
         if ($rows === []) {
-            $this->finishIfDone($broadcastId, $clock());
+            if ($this->finishIfDone($broadcastId, $clock())) {
+                return new BroadcastBatchOutcome;
+            }
 
-            return new BroadcastBatchOutcome;
+            // Rows parked after a group's 429 or leased by another chain are still pending: come back when the earliest lease ends.
+            $wait = $this->nextLeaseEnd($broadcastId, $clock());
+
+            return $wait === null ? new BroadcastBatchOutcome : new BroadcastBatchOutcome(more: true, delaySeconds: $wait);
         }
 
         $more = true;
         $delay = 0;
 
-        foreach ($rows as $i => $row) {
-            $rest = array_slice($rows, $i);
+        // The verdict on the source of a forward (docs/41 §2.4), kept for the batch; how many doubtful refusals it has answered.
+        $sourceState = null;
+        $sinceProbe = 0;
 
-            if ($i > 0 && hrtime(true) >= $deadline) {
-                $count['released'] += $this->release($rest, $leasedAt);
+        // The fuse: the last distinct refusal and how many rows in a row got it; the distinct refusals of the batch to report at its end.
+        $lastRefusal = null;
+        $repeated = 0;
+        $tripped = null;
+        /** @var array<string, TelegramApiException> $refusals */
+        $refusals = [];
 
-                break;
-            }
+        try {
+            foreach ($rows as $i => $row) {
+                $rest = array_slice($rows, $i);
 
-            if (! $this->outbound->awaitGlobalBelow($ceiling, $maxWaitMs)) {
-                $count['released'] += $this->release($rest, $leasedAt);
-                $delay = $this->outbound->globalRetryDelay();
-
-                break;
-            }
-
-            $took = $this->takeForSending($row['id'], $clock());
-            if (! $took) {
-                $why = $this->whyNotTaken($row['id']);
-                if ($why === 'stopped') {
-                    $more = false;
+                if ($i > 0 && hrtime(true) >= $deadline) {
+                    $count['released'] += $this->release($rest, $leasedAt);
 
                     break;
                 }
-                if ($why === 'unreachable') {
-                    $count['skipped'] += $this->finish($row['id'], 'pending', 'skipped', 'unreachable');
+
+                if (! $this->outbound->awaitGlobalBelow($ceiling, $maxWaitMs)) {
+                    $count['released'] += $this->release($rest, $leasedAt);
+                    $delay = $this->outbound->globalRetryDelay();
+
+                    break;
                 }
 
-                continue;
-            }
+                $took = $this->takeForSending($row['id'], $clock());
+                if (! $took) {
+                    $why = $this->whyNotTaken($row['id']);
+                    if ($why === 'stopped') {
+                        $more = false;
 
-            try {
-                $sent = $this->transmit($broadcast, $row['chat_id'], $row['locale']);
-            } catch (BroadcastLaunchException $e) {
-                // The picture vanished while the broadcast ran: nothing was sent for this row. It and the rest are skipped.
-                $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', $e->reason);
-                $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
-
-                return $this->halt($broadcast, $e->reason, $count);
-            } catch (TelegramForbiddenException $e) {
-                if ($broadcast->isForward() && $e->reason === TelegramForbiddenException::REASON_CHAT_NOT_FOUND && ! $this->source->available($broadcast)) {
-                    // Not the recipient: the source channel is gone. Nobody is marked, the broadcast stops.
-                    $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', BroadcastLaunchException::SOURCE_UNAVAILABLE);
-                    $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
-
-                    return $this->halt($broadcast, BroadcastLaunchException::SOURCE_UNAVAILABLE, $count);
-                }
-
-                $this->finish($row['id'], 'sending', 'forbidden', $e->reason);
-                $this->markUnreachable($row, $e, $clock());
-                $count['forbidden']++;
-
-                continue;
-            } catch (TelegramRateLimitedException $e) {
-                // Not delivered: back to `pending` for the next job, with the rest of the lease. The client has paused the bot / the chat.
-                $this->finish($row['id'], 'sending', 'pending', null, unlease: true);
-                $count['released'] += $this->release(array_slice($rest, 1), $leasedAt) + 1;
-                $delay = max($e->retryAfter, $this->outbound->globalRetryDelay());
-                Log::info('broadcasts.rate_limited', ['broadcast_id' => $broadcastId, 'retry_after' => $e->retryAfter]);
-
-                break;
-            } catch (TelegramApiException $e) {
-                if ($e->isApiResponse()) {
-                    $why = $broadcast->isForward() ? BroadcastSourceChecker::refusal($e) : null;
-                    if ($why !== null) {
-                        // The post was deleted or cannot be forwarded: no send can succeed from now on.
-                        $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', $why);
-                        $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
-
-                        return $this->halt($broadcast, $why, $count);
+                        break;
                     }
-
-                    // A definite refusal of this one message: it will not get better by a retry.
-                    $this->finish($row['id'], 'sending', 'failed', 'http_'.$e->getCode());
-                    $count['failed']++;
-                    report($e);
+                    if ($why === 'unreachable') {
+                        $count['skipped'] += $this->finish($row['id'], 'pending', 'skipped', 'unreachable');
+                    }
 
                     continue;
                 }
 
-                // A timeout / 5xx: it may have been delivered - never again. Stop, let the job back off; the counts go to the log.
-                $count['unknown'] += $this->finish($row['id'], 'sending', 'unknown', 'transport');
-                $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
-                Log::warning('broadcasts.transport_failed', ['broadcast_id' => $broadcastId, ...$count]);
+                try {
+                    $sent = $this->transmit($broadcast, $row['chat_id'], $row['locale']);
+                } catch (BroadcastLaunchException $e) {
+                    // The picture vanished while the broadcast ran: nothing was sent for this row. It and the rest are skipped.
+                    $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', $e->reason);
+                    $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
 
-                throw $e;
+                    return $this->halt($broadcast, $e->reason, $count);
+                } catch (TelegramForbiddenException $e) {
+                    if ($broadcast->isForward() && ! BroadcastSourceChecker::aboutRecipient($e)) {
+                        if ($sourceState !== SourceState::Available || $sinceProbe >= self::REPROBE_AFTER) {
+                            $sourceState = $this->source->probe($broadcast);
+                            $sinceProbe = 0;
+                        }
+                        $sinceProbe++;
+
+                        if ($sourceState === SourceState::Unavailable) {
+                            // Not the recipient: the source channel is gone (or the bot is out of it). Nobody is marked, the broadcast stops.
+                            $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', BroadcastLaunchException::SOURCE_UNAVAILABLE);
+                            $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
+
+                            return $this->halt($broadcast, BroadcastLaunchException::SOURCE_UNAVAILABLE, $count);
+                        }
+
+                        if ($sourceState === SourceState::Unknown) {
+                            // The check got no answer: nothing is decided. The row waits for the next job, nobody is marked, no halt.
+                            $this->finish($row['id'], 'sending', 'pending', null, unlease: true);
+                            $count['released'] += $this->release(array_slice($rest, 1), $leasedAt) + 1;
+                            $delay = $this->outbound->globalRetryDelay();
+                            Log::info('broadcasts.source_check_deferred', ['broadcast_id' => $broadcastId, 'reason' => $e->reason, 'delay' => $delay]);
+
+                            break;
+                        }
+                    }
+
+                    $this->finish($row['id'], 'sending', 'forbidden', $e->reason);
+                    $this->markUnreachable($row, $e, $clock());
+                    $count['forbidden']++;
+
+                    continue;
+                } catch (TelegramRateLimitedException $e) {
+                    if ($row['telegram_group_id'] !== null) {
+                        // The group's own flood limit, not the bot's: the client paused that chat only. The row keeps its lease until
+                        // `retry_after` so no chain sends it before, and the batch goes on - the DMs' budget is free.
+                        $count['parked'] += $this->park($row['id'], $clock()->addSeconds($e->retryAfter));
+                        Log::info('broadcasts.group_rate_limited', ['broadcast_id' => $broadcastId, 'telegram_group_id' => $row['telegram_group_id'], 'retry_after' => $e->retryAfter]);
+
+                        continue;
+                    }
+
+                    // Not delivered: back to `pending` for the next job, with the rest of the lease. The client has paused the bot.
+                    $this->finish($row['id'], 'sending', 'pending', null, unlease: true);
+                    $count['released'] += $this->release(array_slice($rest, 1), $leasedAt) + 1;
+                    $delay = max($e->retryAfter, $this->outbound->globalRetryDelay());
+                    Log::info('broadcasts.rate_limited', ['broadcast_id' => $broadcastId, 'retry_after' => $e->retryAfter]);
+
+                    break;
+                } catch (TelegramApiException $e) {
+                    if ($e->isApiResponse()) {
+                        $why = $broadcast->isForward() ? BroadcastSourceChecker::refusal($e) : null;
+                        if ($why !== null) {
+                            // The post was deleted or cannot be forwarded: no send can succeed from now on.
+                            $count['skipped'] += $this->finish($row['id'], 'sending', 'skipped', $why);
+                            $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
+
+                            return $this->halt($broadcast, $why, $count);
+                        }
+
+                        // A definite refusal of this one message: it will not get better by a retry.
+                        $this->finish($row['id'], 'sending', 'failed', 'http_'.$e->getCode());
+                        $count['failed']++;
+
+                        $key = self::refusalKey($e);
+                        $refusals[$key] ??= $e;
+                        $repeated = $lastRefusal === $key ? $repeated + 1 : 1;
+                        $lastRefusal = $key;
+
+                        if ($maxRepeated > 0 && $repeated >= $maxRepeated) {
+                            // The same refusal for everybody: the button, the text, ... is wrong for Telegram. Stop, report once.
+                            $tripped = $key;
+                            $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
+                            Log::warning('broadcasts.repeated_refusals', ['broadcast_id' => $broadcastId, 'count' => $repeated, 'error' => $e->getMessage()]);
+
+                            return $this->halt($broadcast, BroadcastLaunchException::REPEATED_REFUSALS, $count, $e);
+                        }
+
+                        continue;
+                    }
+
+                    // A timeout / 5xx: it may have been delivered - never again. Stop, let the job back off; the counts go to the log.
+                    $count['unknown'] += $this->finish($row['id'], 'sending', 'unknown', 'transport');
+                    $count['released'] += $this->release(array_slice($rest, 1), $leasedAt);
+                    Log::warning('broadcasts.transport_failed', ['broadcast_id' => $broadcastId, ...$count]);
+
+                    throw $e;
+                }
+
+                DB::update(
+                    "UPDATE broadcast_deliveries SET status = 'sent', message_id = ?, sent_at = ?, error_code = NULL WHERE id = ? AND status = 'sending'",
+                    [$sent->messageId, $clock()->format('Y-m-d H:i:s'), $row['id']],
+                );
+                $count['sent']++;
+                $lastRefusal = null;
+                $repeated = 0;
+                $this->rememberFileId($broadcast, $sent);
             }
-
-            DB::update(
-                "UPDATE broadcast_deliveries SET status = 'sent', message_id = ?, sent_at = ?, error_code = NULL WHERE id = ? AND status = 'sending'",
-                [$sent->messageId, $clock()->format('Y-m-d H:i:s'), $row['id']],
-            );
-            $count['sent']++;
-            $this->rememberFileId($broadcast, $sent);
+        } finally {
+            foreach ($refusals as $key => $refused) {
+                if ($key !== $tripped) {
+                    report($refused);
+                }
+            }
         }
 
         return new BroadcastBatchOutcome(...$count, more: $more, delaySeconds: $delay);
@@ -298,13 +381,18 @@ final class BroadcastDeliverySender
         ) > 0;
     }
 
+    /** The fingerprint of a definite refusal: the code and the wording, so "the same refusal again" can be told. */
+    public static function refusalKey(TelegramApiException $e): string
+    {
+        return $e->getCode().':'.strtolower(trim($e->getMessage()));
+    }
+
     /**
      * @return list<array{id: int, chat_id: int, learner_id: int|null, telegram_group_id: int|null, locale: string}> in id order
      */
     private function lease(int $broadcastId, CarbonImmutable $at): array
     {
         $lock = DB::getDriverName() === 'pgsql' ? ' FOR UPDATE SKIP LOCKED' : '';
-        $leaseSeconds = max(1, (int) config('broadcasts.lease_seconds', 300));
         $stamp = $at->format('Y-m-d H:i:s');
 
         $rows = DB::select(
@@ -312,7 +400,7 @@ final class BroadcastDeliverySender
             .'AND (claimed_at IS NULL OR claimed_at < ?) ORDER BY id LIMIT ?'.$lock.') '
             .'UPDATE broadcast_deliveries SET claimed_at = ? WHERE id IN (SELECT id FROM c) '
             .'RETURNING id, chat_id, learner_id, telegram_group_id, locale',
-            [$broadcastId, $at->subSeconds($leaseSeconds)->format('Y-m-d H:i:s'), max(1, (int) config('broadcasts.batch_size', 100)), $stamp],
+            [$broadcastId, $at->subSeconds(self::leaseSeconds())->format('Y-m-d H:i:s'), max(1, (int) config('broadcasts.batch_size', 100)), $stamp],
         );
 
         $out = [];
@@ -328,6 +416,30 @@ final class BroadcastDeliverySender
         usort($out, static fn (array $a, array $b): int => $a['id'] <=> $b['id']);
 
         return $out;
+    }
+
+    /**
+     * Seconds until the earliest lease of a `pending` row of the broadcast runs out (a row parked after a group's 429, or one leased by
+     * another chain), at least 1 and at most `lease_seconds`; null when no row is `pending`. One statement along the partial index.
+     */
+    private function nextLeaseEnd(int $broadcastId, CarbonImmutable $now): ?int
+    {
+        $row = DB::selectOne(
+            "SELECT count(*) AS n, min(claimed_at) AS earliest FROM broadcast_deliveries WHERE broadcast_id = ? AND status = 'pending'",
+            [$broadcastId],
+        );
+
+        if ($row === null || (int) $row->n === 0) {
+            return null;
+        }
+
+        if (! is_string($row->earliest) || $row->earliest === '') {
+            return $this->outbound->globalRetryDelay();
+        }
+
+        $ends = CarbonImmutable::parse($row->earliest, 'UTC')->addSeconds(self::leaseSeconds());
+
+        return min(self::leaseSeconds(), max(1, $ends->getTimestamp() - $now->getTimestamp() + 1));
     }
 
     /**
@@ -373,6 +485,19 @@ final class BroadcastDeliverySender
         );
     }
 
+    /**
+     * A row refused by the GROUP's flood limit goes back to `pending` with a lease that runs out at `$until`: `claimed_at` is set to
+     * `$until - lease_seconds`, which is exactly what {@see lease()} compares against, so no chain takes the row before `$until`, the
+     * release of this batch ({@see release()} matches `claimed_at` of the lease) leaves it alone, and the sweep counts it as a live lease.
+     */
+    private function park(int $deliveryId, CarbonImmutable $until): int
+    {
+        return DB::update(
+            "UPDATE broadcast_deliveries SET status = 'pending', error_code = NULL, claimed_at = ? WHERE id = ? AND status = 'sending'",
+            [$until->subSeconds(self::leaseSeconds())->format('Y-m-d H:i:s'), $deliveryId],
+        );
+    }
+
     /** @param list<array{id: int, chat_id: int, learner_id: int|null, telegram_group_id: int|null, locale: string}> $rows */
     private function release(array $rows, CarbonImmutable $leasedAt): int
     {
@@ -409,16 +534,21 @@ final class BroadcastDeliverySender
             && $now->greaterThanOrEqualTo(SendBroadcastBatchJob::deadline(CarbonImmutable::instance($broadcast->launched_at)));
     }
 
+    private static function leaseSeconds(): int
+    {
+        return max(1, (int) config('broadcasts.lease_seconds', 300));
+    }
+
     /**
-     * The broadcast cannot go on (the picture or the source is gone): `cancelled`, the pending rows `skipped` with `$reason`,
-     * reported once by the batch that stopped it, the chain ends.
+     * The broadcast cannot go on (the picture or the source is gone, Telegram refuses everything alike): `cancelled`, the pending rows
+     * `skipped` with `$reason`, reported once by the batch that stopped it (with the refusal as the cause when there is one), the chain ends.
      *
-     * @param  array{sent: int, skipped: int, forbidden: int, failed: int, unknown: int, released: int}  $count
+     * @param  array{sent: int, skipped: int, forbidden: int, failed: int, unknown: int, released: int, parked: int}  $count
      */
-    private function halt(Broadcast $broadcast, string $reason, array $count): BroadcastBatchOutcome
+    private function halt(Broadcast $broadcast, string $reason, array $count, ?TelegramApiException $cause = null): BroadcastBatchOutcome
     {
         if ($this->launcher->halt($broadcast->id, $reason)) {
-            report(new RuntimeException("The broadcast {$broadcast->id} stopped: {$reason}."));
+            report(new RuntimeException("The broadcast {$broadcast->id} stopped: {$reason}.", 0, $cause));
         }
 
         return new BroadcastBatchOutcome(...$count, more: false);

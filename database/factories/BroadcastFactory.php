@@ -27,8 +27,11 @@ class BroadcastFactory extends Factory
         ];
     }
 
-    /** A channel post to forward: `t.me/<channel>/<id>`. */
-    public function forward(string $url = 'https://t.me/muhrla_news/123'): static
+    /**
+     * A channel post to forward: `t.me/<channel>/<id>`, with the numeric id of the channel as a test send stores it (the launch needs
+     * it). A test send on the fake client replaces the id by what its `getChat` answers.
+     */
+    public function forward(string $url = 'https://t.me/muhrla_news/123', ?int $sourceChatId = -1001234567890): static
     {
         return $this->state(fn (): array => [
             'kind' => BroadcastKind::Forward,
@@ -38,6 +41,7 @@ class BroadcastFactory extends Factory
             'source_url' => $url,
             'source_chat' => '@muhrla_news',
             'source_message_id' => 123,
+            'source_chat_id' => $sourceChatId,
         ]);
     }
 

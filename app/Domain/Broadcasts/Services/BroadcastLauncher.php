@@ -31,7 +31,9 @@ use InvalidArgumentException;
  *
  * Launch:
  *  1. under the lock `draft → sending`, `launched_at`, the normalized audience written back, `recipient_count = NULL`; the
- *     broadcast must be deliverable ({@see assertLaunchable()}) and a test send must have reached an administrator;
+ *     broadcast must be deliverable ({@see assertLaunchable()}) and a test send of the CURRENT content must have reached an
+ *     administrator (the test deliveries go with every change of the content, {@see BroadcastEditor}; a forward also needs the
+ *     channel id the test send stored);
  *  2. the recipients by ranges of ids ({@see fill()}): the learners of the audience ({@see PollAudienceQuery}, the same definition
  *     as the preview count, `created_at ≤ launched_at`), then the groups with the bot ({@see BroadcastGroupQuery}) in the group's
  *     language ({@see LocaleResolver::forGroup()}); each range its own short transaction under `broadcasts FOR SHARE`, `ON CONFLICT
@@ -286,6 +288,13 @@ final class BroadcastLauncher
             }
         }
 
+        // A forward is tested when the source was verified too: the test send stores the channel's numeric id, a change of the link
+        // drops it (BroadcastEditor), so a missing id means no test send saw THIS channel.
+        if ($broadcast->isForward() && ($broadcast->source_chat_id === null || $broadcast->source_chat_id === 0)) {
+            throw BroadcastLaunchException::because(BroadcastLaunchException::UNTESTED);
+        }
+
+        // The test deliveries of a draft go whenever its content changes (BroadcastEditor): one that is still here reached with THIS content.
         $tested = DB::table('broadcast_deliveries')
             ->where('broadcast_id', $broadcast->id)
             ->where('is_test', true)
