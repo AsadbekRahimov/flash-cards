@@ -95,7 +95,8 @@ function lv2Credit(int $learnerId, Plan $plan, CarbonImmutable $now): WordScoreO
     $lexeme = Lexeme::factory()->create()->id;
 
     return DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learnerId, $lexeme, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, $plan, $now),
+        // A new word is paid by the review of the lesson only (docs/44 §2.2).
+        new ScoredAnswer($learnerId, $lexeme, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, $plan, $now),
     ));
 }
 
@@ -178,7 +179,24 @@ it('never puts more than the capacity in a group: the next learner opens a secon
         ->and(LeagueGroup::query()->where('category', 'pro')->pluck('members_count')->all())->toBe([1]);
 });
 
-it('counts the five best days of the week: a sixth day better than the weakest replaces it (260 → 300)', function (): void {
+it('counts all 7 days of the week (docs/44 §2.3): every day adds, a day of the next week is not in the week', function (): void {
+    [$a, $b] = Learner::factory()->count(2)->create()->all();
+    $group = lv2Group([$a, $b]);
+    lv2Days($a, [80, 60, 50, 40, 30]);
+    lv2Days($b, [10]);
+
+    expect(lv2Standings($group)[$a->id])->toBe(['rank' => 1, 'points' => 260, 'long' => 0, 'days' => 5]);
+
+    // Day 6 with 70 and day 7 with 20: both count. A day of the next week is not in the week.
+    LearnerScoreDay::factory()->create(['learner_id' => $a->id, 'rating_day' => '2027-02-06', 'week_starts_on' => '2027-02-01', 'month_starts_on' => '2027-02-01', 'week_points' => 70]);
+    LearnerScoreDay::factory()->create(['learner_id' => $a->id, 'rating_day' => '2027-02-07', 'week_starts_on' => '2027-02-01', 'month_starts_on' => '2027-02-01', 'week_points' => 20]);
+    LearnerScoreDay::factory()->create(['learner_id' => $a->id, 'rating_day' => '2027-02-08', 'week_starts_on' => '2027-02-08', 'month_starts_on' => '2027-02-01', 'week_points' => 100]);
+    PureCache::forgetMany([LeagueService::cacheKey($group->id, 2)]);
+    expect(lv2Standings($group)[$a->id])->toBe(['rank' => 1, 'points' => 350, 'long' => 0, 'days' => 7]);
+});
+
+it('keeps the best-days rule configurable: with best_days = 5 a sixth day better than the weakest replaces it (260 → 300)', function (): void {
+    config()->set('leagues.scoring.versions.2.best_days', 5);
     [$a, $b] = Learner::factory()->count(2)->create()->all();
     $group = lv2Group([$a, $b]);
     lv2Days($a, [80, 60, 50, 40, 30]);
@@ -199,6 +217,7 @@ it('counts the five best days of the week: a sixth day better than the weakest r
 });
 
 it('breaks a tie of the best days by their long words, then by their days with points; the weaker of two equal days drops by long words', function (): void {
+    config()->set('leagues.scoring.versions.2.best_days', 5); // the drop of a day needs the rule of five
     [$a, $b, $c, $d] = Learner::factory()->count(4)->create()->all();
     $group = lv2Group([$a, $b, $c, $d]);
     // a and b: 100 points; a has 3 long words in the five days, b 1.

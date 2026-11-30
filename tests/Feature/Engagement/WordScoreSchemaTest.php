@@ -25,6 +25,7 @@ use App\Models\LearnerScorePeriod;
 use App\Models\LearnerScoreTotal;
 use App\Models\Lexeme;
 use App\Models\ScoreCredit;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -37,8 +38,9 @@ it('creates every table of the word points with its columns', function (): void 
         ->and(Schema::hasColumn('words', 'lexeme_id'))->toBeTrue()
         ->and(Schema::hasColumns('learner_lexemes', ['learner_id', 'lexeme_id', 'confirmed_on', 'confirmed_source', 'last_attempt_on', 'last_credit_due_at', 'first_long_on', 'long_free_on', 'long_pro_on']))->toBeTrue()
         ->and(Schema::hasColumns('learner_score_periods', ['learner_id', 'period', 'starts_on', 'category', 'rules_version', 'fixed_at']))->toBeTrue()
-        ->and(Schema::hasColumns('learner_score_days', ['rating_day', 'week_starts_on', 'week_category', 'week_version', 'month_starts_on', 'month_category', 'month_version', 'raw_points', 'new_count', 'review_count', 'long_count', 'week_points', 'week_new', 'week_review', 'week_long', 'week_capped_at', 'month_points', 'month_new', 'month_review', 'month_long', 'month_capped_at', 'revision']))->toBeTrue()
-        ->and(Schema::hasColumns('score_credits', ['learner_id', 'rating_day', 'lexeme_id', 'word_id', 'source', 'source_id', 'kind', 'week_points', 'month_points', 'voided_at', 'voided_by_user_id', 'void_reason', 'created_at']))->toBeTrue()
+        ->and(Schema::hasColumns('learner_score_days', ['rating_day', 'week_starts_on', 'week_category', 'week_version', 'month_starts_on', 'month_category', 'month_version', 'raw_points', 'new_count', 'review_count', 'long_count', 'practice_count', 'practice_raw', 'week_points', 'week_new', 'week_review', 'week_long', 'week_capped_at', 'week_practice_sessions', 'week_practice', 'month_points', 'month_new', 'month_review', 'month_long', 'month_capped_at', 'month_practice_sessions', 'month_practice', 'revision']))->toBeTrue()
+        ->and(Schema::hasColumns('score_credits', ['learner_id', 'rating_day', 'lexeme_id', 'word_id', 'source', 'source_id', 'kind', 'week_points', 'month_points', 'raw_points', 'voided_at', 'voided_by_user_id', 'void_reason', 'created_at']))->toBeTrue()
+        ->and(Schema::hasColumns('practice_sessions', ['rating_earned', 'rating_week', 'rating_month']))->toBeTrue()
         ->and(Schema::hasColumns('learner_score_totals', ['learner_id', 'category', 'points', 'long_words', 'active_days', 'first_day', 'last_day', 'participant', 'updated_at']))->toBeTrue()
         ->and(Schema::hasTable('learner_score_legacy'))->toBeFalse();
 });
@@ -105,6 +107,30 @@ it('allows one credit per lexeme and rating day', function (): void {
     expect(ScoreCredit::query()->count())->toBe(2);
 });
 
+it('allows many practice credits a day (no lexeme) and one per practice session', function (): void {
+    $learner = Learner::factory()->create();
+    $practice = fn (int $session): array => [
+        'learner_id' => $learner->id, 'rating_day' => '2027-02-10', 'lexeme_id' => null, 'word_id' => null,
+        'source' => ScoreSource::Practice, 'source_id' => $session, 'kind' => ScoreKind::Practice, 'raw_points' => 12, 'week_points' => 12, 'month_points' => 12,
+    ];
+
+    ScoreCredit::factory()->create($practice(101));
+    ScoreCredit::factory()->create($practice(102));
+    // The same session of another learner on another day is still the same session.
+    expect(fn () => DB::transaction(fn () => ScoreCredit::factory()->create([...$practice(101), 'rating_day' => '2027-02-11'])))
+        ->toThrow(UniqueConstraintViolationException::class);
+    // A word credit of the same source_id is another thing (a training session), and a lexeme once a day still holds.
+    ScoreCredit::factory()->create(['learner_id' => $learner->id, 'rating_day' => '2027-02-10', 'source' => ScoreSource::LessonReview, 'source_id' => 101]);
+
+    $row = ScoreCredit::query()->where('source_id', 102)->sole();
+    expect(ScoreCredit::query()->count())->toBe(3)
+        ->and($row->lexeme_id)->toBeNull()
+        ->and($row->word_id)->toBeNull()
+        ->and($row->raw_points)->toBe(12)
+        ->and($row->kind)->toBe(ScoreKind::Practice)
+        ->and($row->source)->toBe(ScoreSource::Practice);
+});
+
 it('allows one day row and one period row per learner', function (): void {
     $day = LearnerScoreDay::factory()->on('2027-02-10')->create();
     expect(fn () => DB::transaction(fn () => LearnerScoreDay::factory()->on('2027-02-10')->create(['learner_id' => $day->learner_id])))
@@ -163,6 +189,8 @@ it('rolls the catalog and the score tables back and forth, keeping the indexes o
         '2026_11_27_200001_add_region_code_to_score_tables',
         '2026_11_27_200002_add_region_standings_index_to_league_month_scores',
         '2026_11_27_200003_add_region_standings_index_to_learner_score_totals',
+        // The practice points and the new word of the lesson's review (docs/44 §3.1) sit on these tables too.
+        '2026_12_01_200001_add_practice_scoring_columns',
     ];
     $migrations = array_map(fn (string $file): object => require database_path("migrations/{$file}.php"), $files);
 
@@ -172,6 +200,7 @@ it('rolls the catalog and the score tables back and forth, keeping the indexes o
 
     expect(Schema::hasTable('lexemes'))->toBeFalse()
         ->and(Schema::hasTable('learner_score_days'))->toBeFalse()
+        ->and(Schema::hasColumn('practice_sessions', 'rating_earned'))->toBeFalse()
         ->and(Schema::hasColumn('words', 'lexeme_id'))->toBeFalse()
         ->and(Schema::hasColumn('league_groups', 'category'))->toBeFalse()
         ->and(Schema::hasColumn('league_month_scores', 'long_words'))->toBeFalse()
@@ -192,5 +221,31 @@ it('rolls the catalog and the score tables back and forth, keeping the indexes o
         ->and($names('league_groups'))->toContain('league_groups_week_category_tier_idx')
         ->and($names('league_groups'))->not->toContain('league_groups_league_week_id_category_tier_members_count_index', 'league_groups_league_week_id_tier_members_count_index')
         ->and($names('learner_lexemes'))->toContain('learner_lexemes_first_long_idx')
-        ->and($names('learner_score_totals'))->toContain('learner_score_totals_standings_idx');
+        ->and($names('learner_score_totals'))->toContain('learner_score_totals_standings_idx')
+        ->and($names('score_credits'))->toContain('score_credits_practice_session_unique')
+        ->and(Schema::hasColumns('learner_score_days', ['week_practice', 'month_practice_sessions']))->toBeTrue()
+        ->and(Schema::hasColumn('practice_sessions', 'rating_week'))->toBeTrue();
+});
+
+it('folds what the narrower shape cannot hold when the practice columns are rolled back, and lets a word credit go back to NOT NULL', function (): void {
+    $learner = Learner::factory()->create();
+    $lexeme = Lexeme::factory()->create();
+    LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme->id, 'confirmed_on' => '2027-02-10', 'confirmed_source' => 'lesson_review']);
+    ScoreCredit::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme->id, 'rating_day' => '2027-02-10', 'source' => ScoreSource::LessonReview]);
+    ScoreCredit::factory()->create(['learner_id' => $learner->id, 'rating_day' => '2027-02-10', 'lexeme_id' => null, 'word_id' => null, 'source' => ScoreSource::Practice, 'source_id' => 5, 'kind' => ScoreKind::Practice, 'raw_points' => 7]);
+    $migration = require database_path('migrations/2026_12_01_200001_add_practice_scoring_columns.php');
+
+    $migration->down();
+
+    expect(ScoreCredit::query()->count())->toBe(1)
+        ->and(DB::table('score_credits')->value('source'))->toBe('training')
+        ->and(DB::table('learner_lexemes')->value('confirmed_source'))->toBe('training')
+        ->and(Schema::hasColumn('score_credits', 'raw_points'))->toBeFalse()
+        ->and(fn () => DB::transaction(fn () => DB::table('score_credits')->insert([
+            'learner_id' => $learner->id, 'rating_day' => '2027-02-11', 'lexeme_id' => null, 'word_id' => 1, 'source' => 'training', 'source_id' => 1, 'kind' => 'new', 'week_points' => 0, 'month_points' => 0,
+        ])))->toThrow(QueryException::class);
+
+    $migration->up();
+    expect(Schema::hasColumns('score_credits', ['raw_points']))->toBeTrue()
+        ->and(array_column(Schema::getIndexes('score_credits'), 'name'))->toContain('score_credits_practice_session_unique');
 });

@@ -29,9 +29,14 @@ it('reads version 2 as published: weights, interval, best days and the limits of
         ->and($v2->pointsFor(ScoreKind::Review))->toBe(3)
         ->and($v2->pointsFor(ScoreKind::Long))->toBe(5)
         ->and($v2->longIntervalDays)->toBe(7)
-        ->and($v2->bestDays)->toBe(5)
-        ->and((array) $v2->limitsFor(ScoreCategory::Free))->toBe(['new' => 20, 'review' => 20, 'dayCap' => 100])
-        ->and((array) $v2->limitsFor(ScoreCategory::Pro))->toBe(['new' => 30, 'review' => 30, 'dayCap' => 150])
+        // The week counts all its 7 days (docs/44 §2.3); the practice: 3 paid sessions a day, 20 a session at most, on top of the cap.
+        ->and($v2->bestDays)->toBe(7)
+        ->and((array) $v2->limitsFor(ScoreCategory::Free))->toBe(['new' => 20, 'review' => 20, 'dayCap' => 100, 'practiceSessions' => 3, 'practicePerSession' => 20])
+        ->and((array) $v2->limitsFor(ScoreCategory::Pro))->toBe(['new' => 30, 'review' => 30, 'dayCap' => 150, 'practiceSessions' => 3, 'practicePerSession' => 20])
+        ->and($v2->limitsFor(ScoreCategory::Free)->practiceMax())->toBe(60)
+        ->and($v2->limitsFor(ScoreCategory::Free)->dayMax())->toBe(160)
+        ->and($v2->limitsFor(ScoreCategory::Pro)->dayMax())->toBe(210)
+        ->and($v2->pointsFor(ScoreKind::Practice))->toBe(0)
         ->and(app(ScoreRules::class)->version(1))->toBeNull();
 });
 
@@ -50,7 +55,10 @@ it('gives a period the greatest version started by its first day, in live mode o
         'points' => ['new' => 1, 'review' => 2, 'long' => 4],
         'long_interval_days' => 7,
         'best_days' => 5,
-        'limits' => ['free' => ['new' => 10, 'review' => 10, 'day_cap' => 50], 'pro' => ['new' => 20, 'review' => 20, 'day_cap' => 90]],
+        'limits' => [
+            'free' => ['new' => 10, 'review' => 10, 'day_cap' => 50, 'practice_sessions' => 1, 'practice_per_session' => 10],
+            'pro' => ['new' => 20, 'review' => 20, 'day_cap' => 90, 'practice_sessions' => 2, 'practice_per_session' => 10],
+        ],
     ]);
     expect($rules->versionFor('2027-05-31'))->toBe(2)
         ->and($rules->versionFor('2027-06-01'))->toBe(3)
@@ -73,6 +81,8 @@ it('never applies a version without a start date or with a malformed entry', fun
     'impossible date' => [['starts_on' => '2027-02-30']],
     'missing weight' => [['points' => ['long' => 'x']]],
     'negative limit' => [['limits' => ['pro' => ['day_cap' => -1]]]],
+    'missing practice limit' => [['limits' => ['free' => ['practice_sessions' => null]]]],
+    'practice limit not a number' => [['limits' => ['pro' => ['practice_per_session' => 'many']]]],
 ]);
 
 it('reads the mode, falling back to off for an unknown value', function (mixed $value, ScoringMode $mode): void {
@@ -99,15 +109,20 @@ it('takes the rating day and the periods in the league zone', function (): void 
         ->and($rules->periodStart(ScorePeriod::Week, CarbonImmutable::parse('2027-02-07 18:59', 'UTC'))->toDateString())->toBe('2027-02-01');
 });
 
-it('ships with the crediting off and the game switch and retention from the configuration', function (): void {
+it('ships with the crediting off and the game, practice switches and retention from the configuration', function (): void {
     config()->set('leagues.scoring.mode', 'off');
     config()->set('leagues.scoring.game_enabled', false);
+    config()->set('leagues.scoring.practice_enabled', false);
     config()->set('leagues.scoring.credits_retention_days', 0);
 
     $rules = app(ScoreRules::class);
     expect($rules->records())->toBeFalse()
         ->and($rules->gameEnabled())->toBeFalse()
+        ->and($rules->practiceEnabled())->toBeFalse()
         ->and($rules->creditsRetentionDays())->toBe(1);
+
+    config()->set('leagues.scoring.practice_enabled', true);
+    expect($rules->practiceEnabled())->toBeTrue();
 });
 
 it('parses the configured versions once and again only when the configuration changes', function (): void {

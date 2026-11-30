@@ -32,7 +32,12 @@ final readonly class ScoreRuleVersion
     /** The points of a word credit of this kind; a practice credit has no fixed weight (its points are the session's own) - 0 here. */
     public function pointsFor(ScoreKind $kind): int
     {
-        return $kind->isWord() ? $this->points[$kind->value] : 0;
+        return match ($kind) {
+            ScoreKind::New => $this->points['new'],
+            ScoreKind::Review => $this->points['review'],
+            ScoreKind::Long => $this->points['long'],
+            ScoreKind::Practice => 0,
+        };
     }
 
     public function limitsFor(ScoreCategory $category): ScoreLimits

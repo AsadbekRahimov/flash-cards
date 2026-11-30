@@ -172,7 +172,7 @@ it('tells a v2 week how many best days count, from the rules of its version, wit
     $get = fn () => lavGet($this, $me, '/api/twa/league')->assertOk();
 
     // Next to `rules_version`, at the top of the answer; also before anybody was placed this week.
-    expect($get()->json('best_days'))->toBe(5)
+    expect($get()->json('best_days'))->toBe(7)
         ->and($get()->json('rules_version'))->toBe(2);
 
     config()->set('leagues.scoring.versions.2.best_days', 4);

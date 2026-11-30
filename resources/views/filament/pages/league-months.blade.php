@@ -54,7 +54,9 @@
                         'review' => $version['points']['review'],
                         'long' => $version['points']['long'],
                         'interval' => $version['long_interval_days'],
-                        'best' => $version['best_days'],
+                        'best' => $version['best_days'] >= 7
+                            ? __('admin.league_month.rules.best_days_all')
+                            : __('admin.league_month.rules.best_days_some', ['count' => $version['best_days']]),
                     ]) }}
                 </p>
                 <table class="lm-table">

@@ -51,7 +51,7 @@ function lbCredit(int $learnerId, CarbonImmutable $now): void
 {
     $lexeme = Lexeme::factory()->create()->id;
     DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learnerId, $lexeme, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, $now),
+        new ScoredAnswer($learnerId, $lexeme, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, $now),
     ));
 }
 

@@ -139,7 +139,7 @@ it('shows the word-points rules read only above the months: mode, start, version
         ->assertSee('с 08.02.2027, правила v2')
         // No row of February yet: the version it would get if it were created now.
         ->assertSee('с 01.02.2027, строки ещё нет — получит правила v2')
-        ->assertSee('новое слово — 2, повтор в срок — 3, длинный повтор (интервал от 7 дн.) — 5; неделя — 5 лучших дней.')
+        ->assertSee('новое слово — 2 (только в закреплении урока), повтор в срок — 3, длинный повтор (интервал от 7 дн.) — 5; неделя — все 7 дней.')
         ->assertSeeInOrder(['Free', '20', '20', '100', 'Pro', '30', '30', '150'])
         ->assertSee('хранится 180 дн.');
 

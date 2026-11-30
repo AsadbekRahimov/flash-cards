@@ -111,6 +111,7 @@ final class WordScoreHooks implements AnswerScoreRecorder
             return null;
         }
 
-        return $count->points >= $count->cap && $count->points - $added < $count->cap ? $count : null;
+        // The cap bounds the word points; the practice of the day sits on top of it (docs/44 §2.2).
+        return $count->wordPoints() >= $count->cap && $count->wordPoints() - $added < $count->cap ? $count : null;
     }
 }

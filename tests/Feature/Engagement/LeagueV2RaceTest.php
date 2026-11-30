@@ -74,13 +74,13 @@ afterEach(function (): void {
     $this->truncateTablesForAllConnections();
 });
 
-/** One answer of the learner on the lexeme, in its own transaction: a new word, or a due repetition when `$interval` is given. */
+/** One answer of the learner on the lexeme, in its own transaction: a new word (the review of the lesson, docs/44 §2.2), or a due repetition of the training when `$interval` is given. */
 function lvrAnswer(int $learnerId, int $lexemeId, Plan $plan, CarbonImmutable $now, ?int $interval = null): string
 {
     $before = $interval === null ? null : new CardStateBefore(RepetitionState::Review, $interval, $now->subDays($interval)->subHour());
 
     return DB::transaction(fn (): string => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learnerId, $lexemeId, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, $before, $plan, $now),
+        new ScoredAnswer($learnerId, $lexemeId, 1, $interval === null ? ScoreSource::LessonReview : ScoreSource::Training, 7, AnswerVerdict::Passed, $before, $plan, $now),
     )->reason->value);
 }
 

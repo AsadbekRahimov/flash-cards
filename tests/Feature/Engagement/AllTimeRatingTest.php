@@ -356,7 +356,7 @@ it('fixes the region of the month at its first credit; a change in the middle of
     $learner = atrLearner(['region_code' => 'UZ-SA', 'region_changed_at' => atrNow()->subDays(40)]);
     $lexemes = Lexeme::factory()->count(2)->create()->modelKeys();
     $recorder = app(AnswerScoreRecorder::class);
-    DB::transaction(fn () => $recorder->record(new ScoredAnswer($learner->id, $lexemes[0], 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => $recorder->record(new ScoredAnswer($learner->id, $lexemes[0], 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
 
     expect(LearnerScorePeriod::query()->where('learner_id', $learner->id)->pluck('region_code', 'period')->all())->toEqual(['week' => 'UZ-SA', 'month' => 'UZ-SA']);
 
@@ -375,7 +375,7 @@ it('fixes the region of the month at its first credit; a change in the middle of
 
     // May: the first credit fixes the new region.
     $this->travelTo(atrNow('2027-05-02 12:00:00'));
-    DB::transaction(fn () => $recorder->record(new ScoredAnswer($learner->id, $lexemes[1], 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => $recorder->record(new ScoredAnswer($learner->id, $lexemes[1], 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
     expect(LearnerScorePeriod::query()->where('learner_id', $learner->id)->where('period', 'month')->whereDate('starts_on', '2027-05-01')->value('region_code'))->toBe('UZ-TK');
 
     // A reset to "not given" leaves the fixed month, takes all time out of the region.
@@ -388,7 +388,7 @@ it('puts the first region chosen into the open month at once', function (): void
     $months = app(MonthlyRatingService::class);
     $april = $months->currentMonth(CarbonImmutable::now());
     $learner = atrLearner();
-    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner->id, Lexeme::factory()->create()->id, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner->id, Lexeme::factory()->create()->id, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
     $months->refresh($april, CarbonImmutable::now(), full: true);
     expect(LeagueMonthScore::query()->where('learner_id', $learner->id)->value('region_code'))->toBeNull();
 
@@ -533,14 +533,14 @@ it('fills the region of an open month that a first credit fixed empty at the ins
     // The race of docs/32 §12.11: the first credit read `learners` before the first choice committed, the fill of the choice ran
     // before the credit committed - the period is empty although the learner has a region.
     $raced = atrLearner();
-    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($raced->id, Lexeme::factory()->create()->id, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($raced->id, Lexeme::factory()->create()->id, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
     DB::table('learners')->where('id', $raced->id)->update(['region_code' => 'UZ-NG']);
     // A month fixed in a region keeps it whatever the learner's region is now; a learner without a region stays without.
     $fixed = atrLearner(['region_code' => 'UZ-SA']);
-    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($fixed->id, Lexeme::factory()->create()->id, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($fixed->id, Lexeme::factory()->create()->id, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
     DB::table('learners')->where('id', $fixed->id)->update(['region_code' => 'UZ-TK']);
     $none = atrLearner();
-    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($none->id, Lexeme::factory()->create()->id, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
+    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($none->id, Lexeme::factory()->create()->id, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, CarbonImmutable::now())));
 
     $this->artisan('leagues:refresh-month')->assertSuccessful();
 

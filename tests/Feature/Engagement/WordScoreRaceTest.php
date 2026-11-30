@@ -197,7 +197,7 @@ it('holds the last slot and the cap of a day against parallel answers', function
     $lexemes = Lexeme::factory()->count(6)->create()->modelKeys();
     $now = CarbonImmutable::now();
     // The day exists (one credit), then is brought next to its limits.
-    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexemes[0], 1, ScoreSource::Training, 1, AnswerVerdict::Passed, null, Plan::Free, $now)));
+    DB::transaction(fn () => app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexemes[0], 1, ScoreSource::LessonReview, 1, AnswerVerdict::Passed, null, Plan::Free, $now)));
     if ($what === 'slot') {
         LearnerScoreDay::query()->update(['week_new' => 19, 'month_new' => 19]);
     } else {
@@ -206,10 +206,12 @@ it('holds the last slot and the cap of a day against parallel answers', function
             LearnerLexeme::factory()->create(['learner_id' => $learner, 'lexeme_id' => $lexeme, 'confirmed_on' => '2026-10-01']);
         }
     }
+    // A new word (the slot) is paid by the review of the lesson only; a repetition by the training (docs/44 §2.2).
     $before = $what === 'slot' ? null : new CardStateBefore(RepetitionState::Review, 9, $now->subDays(9)->subHour());
+    $source = $what === 'slot' ? ScoreSource::LessonReview : ScoreSource::Training;
 
     $results = GameRace::run(array_map(fn (int $lexeme): Closure => fn (): array => DB::transaction(function () use ($learner, $lexeme, $before, $now): array {
-        $outcome = app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexeme, $lexeme, ScoreSource::Training, 1, AnswerVerdict::Passed, $before, Plan::Free, $now));
+        $outcome = app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexeme, $lexeme, $source, 1, AnswerVerdict::Passed, $before, Plan::Free, $now));
         usleep(30_000); // the rest of the answer, the locks held
 
         return [$outcome->reason->value, $outcome->weekAdded];
@@ -236,7 +238,7 @@ it('creates the day once and fixes the week once when four answers credit a fres
     $now = CarbonImmutable::now();
 
     $results = GameRace::run(array_map(fn (int $lexeme): Closure => fn (): array => DB::transaction(function () use ($learner, $lexeme, $now): array {
-        $outcome = app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexeme, $lexeme, ScoreSource::Training, 1, AnswerVerdict::Passed, null, fn (): Plan => Plan::Pro, $now));
+        $outcome = app(AnswerScoreRecorder::class)->record(new ScoredAnswer($learner, $lexeme, $lexeme, ScoreSource::LessonReview, 1, AnswerVerdict::Passed, null, fn (): Plan => Plan::Pro, $now));
         usleep(30_000);
 
         return [$outcome->weekAdded, $outcome->firstCreditOfWeek];

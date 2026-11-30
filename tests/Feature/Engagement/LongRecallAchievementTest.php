@@ -67,7 +67,7 @@ function lraLongAnswer(Learner $learner, CarbonImmutable $now): WordScoreOutcome
 function lraNewAnswer(Learner $learner, CarbonImmutable $now): WordScoreOutcome
 {
     return DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(new ScoredAnswer(
-        $learner->id, Lexeme::factory()->create()->id, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Free, $now,
+        $learner->id, Lexeme::factory()->create()->id, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Free, $now,
     )));
 }
 
