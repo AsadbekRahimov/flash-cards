@@ -217,8 +217,9 @@ return [
      * a practice round over the words of ONE lesson that the learner met for the first time TODAY (their `word_repetitions` row was
      * born in the local day and graded at least once) - at most `max_words` of them, each served until answered right, at most
      * `max_serves_per_word` times. Objective exercises only (meaning / reverse / audio). It never moves the schedule (SM-2 / FSRS,
-     * `word_repetitions` untouched), writes no `training_reviews` and no day statistics: no league points, no daily goal, no streak,
-     * no Free quota - so playing it again gives nothing either. `enabled = false`: opening is refused (`disabled`), the plan has no step 2.
+     * `word_repetitions` untouched), writes no `training_reviews` and no day statistics: no daily goal, no streak, no Free quota. It is
+     * the one place that pays the NEW word (2 league points, docs/44 §2.1) - for a right pick on the first serve of a word, once per
+     * lexeme in a lifetime - so playing it again gives nothing. `enabled = false`: opening is refused (`disabled`), the plan has no step 2.
      */
     'lesson_review' => [
         'enabled' => (bool) env('LEARNING_LESSON_REVIEW_ENABLED', true),

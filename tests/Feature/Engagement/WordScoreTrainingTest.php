@@ -122,11 +122,7 @@ it('pays nothing for a lesson - the meeting and the checked steps alike - and le
         ->and(wstScoreState($learner))->toBe(['lexemes' => [], 'days' => [], 'credits' => [], 'periods' => 0])
         ->and(WordRepetition::query()->where('learner_id', $learner->id)->where('state', RepetitionState::Review->value)->count())->toBe(5);
 
-    // The review of the lesson (T4 wires the new word there): nothing of the points yet.
-    $this->travel(2)->minutes();
-    $review = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson_review', 'lesson_id' => $lessons['1.1']->id])->assertOk()->json();
-    expect(wstPlay($this, $h, $review))->not->toBe([])
-        ->and(wstScoreState($learner))->toBe(['lexemes' => [], 'days' => [], 'credits' => [], 'periods' => 0]);
+    // (The review of the lesson pays the new word: LessonReviewScoreTest. Skipped here - the words stay unconfirmed for the next day.)
 
     // The next day the words of the lesson are due: the first right answer confirms each silently and pays the repetition (3), never "new".
     $this->travel(1)->days();

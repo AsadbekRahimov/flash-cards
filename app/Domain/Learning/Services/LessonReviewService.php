@@ -14,15 +14,21 @@ use App\Domain\Content\Services\WordExamples;
 use App\Domain\Content\Services\WordHookResolver;
 use App\Domain\Content\Services\WordTranslationResolver;
 use App\Domain\Content\Support\Phrase;
+use App\Domain\Engagement\Enums\ScoreSource;
 use App\Domain\Learners\DTO\DayBounds;
 use App\Domain\Learners\Services\LearnerClock;
 use App\Domain\Learners\Support\LearnerRowLock;
+use App\Domain\Learning\Contracts\AnswerScoreRecorder;
+use App\Domain\Learning\DTO\CardStateBefore;
 use App\Domain\Learning\DTO\LearnerExerciseSettings;
 use App\Domain\Learning\DTO\RevealedCard;
 use App\Domain\Learning\DTO\ReviewOutcome;
+use App\Domain\Learning\DTO\ScoredAnswer;
 use App\Domain\Learning\DTO\SpellingVerdict;
 use App\Domain\Learning\DTO\TrainingStart;
 use App\Domain\Learning\DTO\TrainingStep;
+use App\Domain\Learning\DTO\WordScoreOutcome;
+use App\Domain\Learning\Enums\AnswerVerdict;
 use App\Domain\Learning\Enums\DoneReason;
 use App\Domain\Learning\Enums\ExerciseType;
 use App\Domain\Learning\Enums\RepetitionState;
@@ -58,13 +64,18 @@ use Illuminate\Support\Facades\DB;
  * the word has a file - "pick by ear" (audio), alternating by the position of the word and its serve; a card without three distractors
  * falls back to flash (the learner's own grade), as in every mode.
  *
+ * WHAT IT PAYS (docs/44 §2.1): the NEW word - 2 league points - for a right pick on the FIRST serve of a word in the round, when the lexeme
+ * was never confirmed ({@see AnswerScoreRecorder}, `source = lesson_review`); a wrong first serve closes the word's day (no `new` for it
+ * later), the second and third serves and a replayed round are not scored at all (`record()` is not called), a flash fallback is
+ * `Introductory` (nothing, the day stays open). With `leagues.scoring.mode = off` there is no statement.
+ *
  * WHAT IT DOES NOT DO - the round is a practice, not a repetition:
  *   - the schedule is not touched: no `word_repetitions` write at all (a pass would grow the interval of a word met an hour ago - SM-2
  *     multiplies the stored interval whatever the elapsed time - and a fail would put a lapse on a word that has not had a chance yet:
  *     its first real repetition is tomorrow's, in the daily round);
- *   - no `training_reviews`, no `learner_daily_stats`: no league points (old formula or v2 - docs/32 credits only an answer to an
- *     assigned repetition, and none is assigned here), no daily goal, no streak, no achievements. That is what makes it safe to play
- *     again: a second round the same day gives exactly as little as the first;
+ *   - no `training_reviews`, no `learner_daily_stats`: no daily goal, no streak, no achievements, and no points of the
+ *     repetitions (the word points above are the only ones; the old formula of the league gets nothing). A second round the same day
+ *     gives nothing: the lexeme is confirmed, the day of the word is spent;
  *   - no new word: the Free quota is neither read nor spent.
  *
  * OPENING ({@see open()}): one transaction under the learner lock (`learners FOR NO KEY UPDATE`, then `training_sessions`, the order of
@@ -96,6 +107,7 @@ final class LessonReviewService
         private readonly SpellingGrader $grader,
         private readonly WordHookResolver $hooks,
         private readonly LadderPolicy $ladder,
+        private readonly AnswerScoreRecorder $scores,
     ) {}
 
     public function enabled(): bool
@@ -384,8 +396,8 @@ final class LessonReviewService
         $entitlement = $this->entitlements->for($learner, $now);
         $locale = $this->locales->forTrainingSession($session, $learner);
 
-        /** @var array{0: WordRepetition, 1: SpellingVerdict|null, 2: RevealedCard|null} $accepted */
-        $accepted = DB::transaction(function () use ($session, $learner, $wordId, $answer, $quality, $serveToken, $declared, $now, $locale): array {
+        /** @var array{0: WordRepetition, 1: SpellingVerdict|null, 2: RevealedCard|null, 3: WordScoreOutcome|null} $accepted */
+        $accepted = DB::transaction(function () use ($session, $learner, $wordId, $answer, $quality, $serveToken, $declared, $now, $locale, $entitlement): array {
             /** @var TrainingSession|null $locked */
             $locked = TrainingSession::query()->select(['id', 'status', 'expires_at', 'meta'])->lockForUpdate()->find($session->id);
             if ($locked === null || ! $locked->isLiveAt($now)) {
@@ -439,6 +451,28 @@ final class LessonReviewService
             // The example the card showed: the same pick as the serve's (the row did not move - nothing writes it here).
             ['text' => $example, 'translation' => $exampleTranslation] = $this->examples->pickRow($word, $repetition, $locale, $translation->exampleTranslation);
 
+            // The word points (docs/44 §2.1): only the FIRST serve of the word in the round is scored - the new word (2) for a right pick, the
+            // closed day for a wrong one; a second chance after a mistake and a replayed round give nothing. The card is read as it is (this
+            // mode does not move it); after the locks of the session, before nothing else: `learner_lexemes → learner_score_days`.
+            $score = null;
+            if ($state->triesAt($serve['pos']) === 0) {
+                $score = $this->scores->record(new ScoredAnswer(
+                    learnerId: (int) $learner->id,
+                    lexemeId: $word->lexeme_id === null ? null : (int) $word->lexeme_id,
+                    wordId: (int) $word->id,
+                    source: ScoreSource::LessonReview,
+                    sourceId: (int) $session->id,
+                    verdict: $exercise->selfGraded() ? AnswerVerdict::Introductory : ($right ? AnswerVerdict::Passed : AnswerVerdict::Failed),
+                    before: new CardStateBefore(
+                        $repetition->state,
+                        (int) $repetition->interval_days,
+                        $repetition->last_reviewed_at === null ? null : CarbonImmutable::instance($repetition->last_reviewed_at),
+                    ),
+                    plan: $entitlement->plan,
+                    now: $now,
+                ));
+            }
+
             $state->record($right);
             $this->save((int) $session->id, $state, $now);
 
@@ -459,13 +493,13 @@ final class LessonReviewService
                 phrase: Phrase::forCard($word, $translation->locale, true),
             ) : null;
 
-            return [$repetition, $verdict, $revealed];
+            return [$repetition, $verdict, $revealed, $score];
         });
 
-        [$repetition, $verdict, $revealed] = $accepted;
+        [$repetition, $verdict, $revealed, $score] = $accepted;
 
         // The row as it is: the schedule did not move (`next_review_at`, `new_interval_days` of the answer say so).
-        return new ReviewOutcome($repetition, $this->nextStep($session, $learner, $entitlement), $verdict, $revealed);
+        return new ReviewOutcome($repetition, $this->nextStep($session, $learner, $entitlement), $verdict, $revealed, $score);
     }
 
     /**
