@@ -434,7 +434,14 @@ function isolationPlayReal(Learner $learner, array $session): array
     for ($i = 0; $session['status'] === 'active' && $i < 40; $i++) {
         $elementId = $session['current']['id'];
 
-        foreach (isolationRealAnswers(isolationElement($session['id'], $elementId), $i) as $answer) {
+        $element = isolationElement($session['id'], $elementId);
+        $answers = isolationRealAnswers($element, $i);
+        // Every wrong match of the clock mode costs it 2 s: only the first rounds are played with mistakes, so 30 rounds do not run the clock out.
+        if (isset($session['timed']) && $i >= 5) {
+            $answers = array_values(array_filter($answers, static fn (array $a): bool => ($element['pairs'][$a['left_id']] ?? null) === $a['right_id']));
+        }
+
+        foreach ($answers as $answer) {
             $session = isolationPost($learner, "sessions/{$session['id']}/answer", ['request_id' => (string) Str::uuid(), 'element_id' => $elementId, 'answer' => $answer])
                 ->assertOk()->json('session');
         }
@@ -455,7 +462,7 @@ function isolationPlayEverythingReal(Learner $learner, Course $course, Lesson $l
         $session = isolationOpen($learner, $course, $mode->value, ['lesson_id' => $lesson->id, 'source' => 'after_training'])->assertCreated()->json();
 
         if ($mode->isTimed()) {
-            // The clock mode: start it, play the ten rounds to their end (a record is written), no retry of the mistakes.
+            // The clock mode: start it, play the thirty rounds to their end (a record is written), no retry of the mistakes.
             $session = isolationPost($learner, "sessions/{$session['id']}/start", [])->assertOk()->json();
             $finished = isolationPlayReal($learner, $session);
             expect($finished['status'])->toBe('finished')
