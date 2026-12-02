@@ -22,6 +22,7 @@ use App\Domain\Practice\DTO\SnapshotElement;
 use App\Domain\Practice\DTO\SummaryView;
 use App\Domain\Practice\Enums\FinishReason;
 use App\Domain\Practice\Enums\PracticeMode;
+use App\Domain\Practice\Enums\PracticeScoreReason;
 use App\Domain\Practice\Enums\SessionStatus;
 use App\Domain\Practice\Enums\Verdict;
 use App\Domain\Practice\Exceptions\PracticeException;
@@ -1094,7 +1095,8 @@ final class PracticeSessionService
             now: $now,
         ));
 
-        return $outcome->sessionColumns();
+        // A session settled already (a race the unique index caught): its columns were written by the first finish - leave them.
+        return $outcome->reason === PracticeScoreReason::Already ? [] : $outcome->sessionColumns();
     }
 
     /**

@@ -2554,6 +2554,7 @@ return [
             'month_new' => 'Новых',
             'month_review' => 'Повторов',
             'month_long' => 'Длинных',
+            'month_practice' => 'Игры',
             'capped' => 'Потолок',
             'raw_points' => 'Без лимитов',
             'revision' => 'Исправлений',

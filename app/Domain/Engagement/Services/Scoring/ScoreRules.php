@@ -84,6 +84,22 @@ final class ScoreRules
     }
 
     /**
+     * The first day "all time" counts from (docs/44 §4, §5): the 1st of the first MONTH on rules v2 - the month of `starts_on` itself when
+     * it is the 1st, else the next one (a month takes its version when it starts, so a month begun earlier stays v1). Null without v2.
+     */
+    public function allTimeStart(): ?string
+    {
+        $startsOn = $this->version(2)?->startsOn;
+        if ($startsOn === null) {
+            return null;
+        }
+
+        $start = CarbonImmutable::parse($startsOn, $this->timezone());
+
+        return ($start->day === 1 ? $start : $start->addMonthNoOverflow()->startOfMonth())->toDateString();
+    }
+
+    /**
      * The rules version of a period that starts on `$periodStart` (`Y-m-d` or a moment of that day in the league zone), as it would
      * be fixed NOW: 1 unless the mode is `live` and a version has started by then.
      */

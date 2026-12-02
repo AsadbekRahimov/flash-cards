@@ -632,7 +632,7 @@ it('gives the score block of the API only for a visible answer', function (): vo
         'base' => 2,
         'week' => 2,
         'month' => 2,
-        'today' => ['points' => 2, 'cap' => 100, 'category' => 'free', 'new' => [1, 20], 'review' => [0, 20]],
+        'today' => ['points' => 2, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 2, 'cap' => 100], 'new' => [1, 20], 'review' => [0, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]],
         'today_month' => null,
     ])->and(wssNew($learner->id, $lexeme, wssAt('2027-02-10 12:05'))->toApi())->toBe([
         'kind' => null,

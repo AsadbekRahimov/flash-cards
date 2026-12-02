@@ -1126,7 +1126,7 @@ final class MonthlyRatingService
      * candidate; at most 31 rows by the unique `(learner_id, rating_day)`). The journal of a day - `score_credits` of
      * (learner, rating_day), the same unique index - is what the correction voids (ScoreCorrectionService).
      *
-     * @return list<array{rating_day: string, month_points: int, month_new: int, month_review: int, month_long: int, capped: bool, week_points: int, raw_points: int, new_count: int, review_count: int, long_count: int, category: string, revision: int}>
+     * @return list<array{rating_day: string, month_points: int, month_new: int, month_review: int, month_long: int, capped: bool, month_practice: int, week_points: int, raw_points: int, new_count: int, review_count: int, long_count: int, category: string, revision: int}>
      */
     public function scoreDays(LeagueMonth $month, int $learnerId): array
     {
@@ -1135,7 +1135,7 @@ final class MonthlyRatingService
             ->where('rating_day', '>=', StoredDate::of($month->starts_on->toDateString()))
             ->where('rating_day', '<=', StoredDate::of($month->ends_on->toDateString()))
             ->orderBy('rating_day')
-            ->get(['rating_day', 'month_points', 'month_new', 'month_review', 'month_long', 'month_capped_at', 'week_points', 'raw_points', 'new_count', 'review_count', 'long_count', 'month_category', 'revision']);
+            ->get(['rating_day', 'month_points', 'month_new', 'month_review', 'month_long', 'month_capped_at', 'month_practice', 'week_points', 'raw_points', 'new_count', 'review_count', 'long_count', 'month_category', 'revision']);
 
         $days = [];
         foreach ($rows as $row) {
@@ -1146,6 +1146,7 @@ final class MonthlyRatingService
                 'month_review' => (int) $row->month_review,
                 'month_long' => (int) $row->month_long,
                 'capped' => $row->month_capped_at !== null,
+                'month_practice' => (int) $row->month_practice,
                 'week_points' => (int) $row->week_points,
                 'raw_points' => (int) $row->raw_points,
                 'new_count' => (int) $row->new_count,

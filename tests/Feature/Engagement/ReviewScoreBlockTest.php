@@ -55,7 +55,7 @@ it('gives the score block of a visible outcome as toApi() and null otherwise', f
 
     expect(rsbResource($visible)['score'])->toBe([
         'kind' => 'long', 'reason' => 'credited', 'base' => 5, 'week' => 5, 'month' => 5,
-        'today' => ['points' => 12, 'cap' => 100, 'category' => 'free', 'new' => [3, 20], 'review' => [2, 20]],
+        'today' => ['points' => 12, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 12, 'cap' => 100], 'new' => [3, 20], 'review' => [2, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]],
         'today_month' => null,
     ])
         // off / shadow / live before the start: the outcome is not visible
@@ -129,5 +129,5 @@ it('answers the score block in live: every answer of a lesson is introductory, t
     $first = $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$daily['session_id']}/review", CardAnswers::body($daily['card']))->assertOk()->json('score');
 
     expect($first)->toMatchArray(['kind' => 'review', 'reason' => 'credited', 'base' => 3, 'week' => 3, 'month' => 3, 'today_month' => null])
-        ->and($first['today'])->toBe(['points' => 3, 'cap' => 100, 'category' => 'free', 'new' => [0, 20], 'review' => [1, 20]]);
+        ->and($first['today'])->toBe(['points' => 3, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 3, 'cap' => 100], 'new' => [0, 20], 'review' => [1, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]]);
 });

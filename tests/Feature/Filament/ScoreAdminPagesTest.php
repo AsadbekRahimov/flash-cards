@@ -471,11 +471,11 @@ it('confirms a v2 month without a tie beyond the reserve by the ordinary action;
 
 it('shows the rating days of a v2 candidate with the monthly count and the way to the journal of each day', function (): void {
     ['month' => $month, 'free' => $free] = sapMonth(free: [1], pro: []);
-    LearnerScoreDay::factory()->on('2027-02-03')->create(['learner_id' => $free[0]->learner_id, 'month_points' => 90, 'month_new' => 3, 'month_review' => 20, 'month_long' => 4, 'raw_points' => 130, 'month_capped_at' => now()]);
+    LearnerScoreDay::factory()->on('2027-02-03')->create(['learner_id' => $free[0]->learner_id, 'month_points' => 90, 'month_new' => 3, 'month_review' => 20, 'month_long' => 4, 'month_practice' => 37, 'raw_points' => 130, 'month_capped_at' => now()]);
 
     livewire(LeagueMonthReview::class, ['month' => $month])
         ->mountAction(TestAction::make('days')->arguments(['learner' => $free[0]->learner_id, 'name' => 'FreeLearner1']))
-        ->assertMountedActionModalSee(['Баллы по дням: FreeLearner1', '03.02.2027', '90', '130', 'Журнал дня', "/admin/learners/{$free[0]->learner_id}/score-days/2027-02-03"]);
+        ->assertMountedActionModalSee(['Баллы по дням: FreeLearner1', '03.02.2027', '90', '37', 'Игры', '130', 'Журнал дня', "/admin/learners/{$free[0]->learner_id}/score-days/2027-02-03"]);
 });
 
 it('keeps the page of a v2 month at a constant number of statements however many candidates there are', function (): void {

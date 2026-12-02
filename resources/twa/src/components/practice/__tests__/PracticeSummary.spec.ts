@@ -247,7 +247,7 @@ describe('PracticeSummary — the rating line (docs/44 §4)', () => {
   it('the other reasons have a line each, and a game without `rating` has none', () => {
     expect(text(rated({ earned: 5, week: 0, month: 0, reason: 'limit' }), 'summary-rating')).toContain('Лимит оплачиваемых игр')
     expect(text(rated({ earned: 0, week: 0, month: 0, reason: 'nothing' }), 'summary-rating')).toContain('баллов нет')
-    expect(text(rated({ earned: 3, week: 0, month: 0, reason: 'unpaid' }), 'summary-rating')).toBe('Повтор ошибок баллов не даёт')
+    expect(text(rated({ earned: 3, week: 0, month: 0, reason: 'unpaid' }), 'summary-rating')).toBe('Повтор ошибок и незавершённая игра баллов не дают')
     expect(text(rated({ earned: 3, week: null, month: null, reason: 'not_counted' }), 'summary-rating')).toContain('прежним правилам')
     expect(rated(null).find('[data-testid=summary-rating]').exists()).toBe(false)
   })

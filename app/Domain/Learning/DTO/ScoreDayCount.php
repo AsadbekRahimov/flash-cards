@@ -47,15 +47,23 @@ final readonly class ScoreDayCount
         return (int) $this->practiceSessionsLimit * (int) $this->practicePerSession;
     }
 
-    /** @return array{points: int, cap: int|null, category: string, new: array{0: int, 1: int|null}, review: array{0: int, 1: int|null}} */
+    /**
+     * The count as the API shows it everywhere - the answer (`score.today`), "Today" (`score_today`), the finish (`score_session.today`):
+     * `points` / `cap` - the WHOLE count and the most it can hold (the cap of the words plus the practice), `words` - the word part under
+     * its own cap (what "the day is at its cap" means), `practice` - the practice part (docs/44 §4; review finding 2: one meaning).
+     *
+     * @return array{points: int, cap: int|null, category: string, words: array{points: int, cap: int|null}, new: array{0: int, 1: int|null}, review: array{0: int, 1: int|null}, practice: array{points: int, max: int|null, sessions: array{0: int, 1: int|null}}}
+     */
     public function toArray(): array
     {
         return [
             'points' => $this->points,
-            'cap' => $this->cap,
+            'cap' => $this->dayMax(),
             'category' => $this->category->value,
+            'words' => ['points' => $this->wordPoints(), 'cap' => $this->cap],
             'new' => [$this->newUsed, $this->newLimit],
             'review' => [$this->reviewUsed, $this->reviewLimit],
+            'practice' => ['points' => $this->practicePoints, 'max' => $this->cap === null ? null : $this->practiceMax(), 'sessions' => [$this->practiceSessions, $this->practiceSessionsLimit]],
         ];
     }
 }

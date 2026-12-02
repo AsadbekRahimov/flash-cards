@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import TrainingView from '../TrainingView.vue'
 import { api } from '@/api'
 import { setLocale } from '@/i18n'
-import type { Card, ReviewResponse, WordScore } from '@/api/types'
+import type { Card, ReviewResponse, WordScore, WordScoreDay } from '@/api/types'
 
 // An answer that waited for the network is kept in `sessionStorage` (docs/40 §2.6): every test starts without one.
 beforeEach(() => window.sessionStorage.clear())
@@ -42,13 +42,24 @@ const flash = (id: number): Card => ({
   serve_token: null,
 })
 
+/** The weekly count of the day as the server sends it (docs/44 §4): `points` / `cap` of the WORDS, plus `practice` points of the games on top. */
+const day = (points: number, cap: number | null, practice = 0, category: 'free' | 'pro' = 'free'): WordScoreDay => ({
+  points: points + practice,
+  cap: cap === null ? null : cap + 60,
+  category,
+  words: { points, cap },
+  new: [2, cap === null ? null : 20],
+  review: [10, cap === null ? null : 20],
+  practice: { points: practice, max: cap === null ? null : 60, sessions: [practice > 0 ? 1 : 0, cap === null ? null : 3] },
+})
+
 const credited = (week: number, points = 40, cap: number | null = 100, overrides: Partial<WordScore> = {}): WordScore => ({
   kind: 'review',
   reason: 'credited',
   base: 3,
   week,
   month: week,
-  today: { points, cap, category: 'free', new: [2, 20], review: [10, 20] },
+  today: day(points, cap),
   today_month: null,
   ...overrides,
 })
@@ -149,7 +160,7 @@ describe('TrainingView — the chip of the word points (docs/32 §8.1)', () => {
 
   it('a full week while the month of its own still takes points: no "no more points today"; said once both are full', async () => {
     const w = await render()
-    const monthDay = (points: number) => ({ points, cap: 150, category: 'pro' as const, new: [2, null] as [number, null], review: [10, null] as [number, null] })
+    const monthDay = (points: number) => day(points, 150, 0, 'pro')
     await grade(w, reply(flash(2), credited(0, 100, 100, { reason: 'capped', month: 3, today_month: monthDay(120) })))
 
     expect(w.get('[data-testid=score-chip]').text()).toBe('+3')
@@ -157,6 +168,26 @@ describe('TrainingView — the chip of the word points (docs/32 §8.1)', () => {
 
     await grade(w, reply(flash(3), credited(0, 100, 100, { reason: 'capped', month: 3, today_month: monthDay(150) })))
     expect(w.get('[data-testid=score-capped]').text()).toBe('На сегодня баллов больше не будет — слова всё равно учатся')
+  })
+
+  it('does not take the games for the cap: 40 of words and 60 of games fill the day (100) but not the words (100)', async () => {
+    const w = await render()
+    await grade(w, reply(flash(2), credited(3, 40, 100, { today: day(40, 100, 60) })))
+
+    expect(w.get('[data-testid=score-chip]').text()).toBe('+3')
+    expect(w.find('[data-testid=score-capped]').exists()).toBe(false)
+
+    // The words reach their cap: said, whatever the games add.
+    await grade(w, reply(flash(3), credited(3, 100, 100, { today: day(100, 100, 60) })))
+    expect(w.get('[data-testid=score-capped]').exists()).toBe(true)
+  })
+
+  it('reads an older server that sends the word part as points / cap themselves', async () => {
+    const w = await render()
+    const old = { points: 100, cap: 100, category: 'free' as const, new: [2, 20] as [number, number], review: [10, 20] as [number, number] }
+    await grade(w, reply(flash(2), credited(2, 100, 100, { today: old })))
+
+    expect(w.get('[data-testid=score-capped]').exists()).toBe(true)
   })
 
   it('takes the monthly points when only the month counts on the v2 rules', async () => {

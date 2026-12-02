@@ -46,20 +46,11 @@ final readonly class ScoreToday
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** The one shape of a count ({@see ScoreDayCount::toArray()}) plus what is left of the day. @return array<string, mixed> */
     private static function count(ScoreDayCount $count): array
     {
         $max = $count->dayMax();
 
-        return [
-            'points' => $count->points,
-            'cap' => $max,
-            'category' => $count->category->value,
-            'words' => ['points' => $count->wordPoints(), 'cap' => $count->cap],
-            'new' => [$count->newUsed, $count->newLimit],
-            'review' => [$count->reviewUsed, $count->reviewLimit],
-            'practice' => ['points' => $count->practicePoints, 'max' => $count->cap === null ? null : $count->practiceMax(), 'sessions' => [$count->practiceSessions, $count->practiceSessionsLimit]],
-            'remaining' => $max === null ? null : max(0, $max - $count->points),
-        ];
+        return [...$count->toArray(), 'remaining' => $max === null ? null : max(0, $max - $count->points)];
     }
 }

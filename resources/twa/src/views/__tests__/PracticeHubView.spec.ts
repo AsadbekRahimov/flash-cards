@@ -178,6 +178,24 @@ describe('PracticeHubView — the states', () => {
     wrapper.unmount()
   })
 
+  it('docs/44 §4: says how many paid games are used today when Today knows it, and nothing otherwise', async () => {
+    const plain = await render()
+    expect(plain.wrapper.find('[data-testid=paid-games]').exists()).toBe(false)
+    plain.wrapper.unmount()
+
+    const score = (sessions: [number, number | null]) => ({ points: 20, cap: 160, category: 'free', new: [0, 20], review: [0, 20], remaining: 140, day_ends_at: '2027-02-03T19:00:00+00:00', month: null, practice: { points: 20, max: 60, sessions } })
+    useTodayStore().data = { score_today: score([1, 3]) } as never
+    const counted = await render()
+    expect(counted.wrapper.get('[data-testid=paid-games]').text()).toBe('Зачётных игр сегодня: 1 из 3')
+    counted.wrapper.unmount()
+
+    // A count on the old rules has no limit: no line.
+    useTodayStore().data = { score_today: score([0, null]) } as never
+    const v1 = await render()
+    expect(v1.wrapper.find('[data-testid=paid-games]').exists()).toBe(false)
+    v1.wrapper.unmount()
+  })
+
   it('says how many words are learned in the course when Today knows it, and without the number when it does not', async () => {
     const plain = await render()
     expect(plain.wrapper.get('[data-testid=subtitle]').text()).toBe('Играйте на словах, которые уже учили')

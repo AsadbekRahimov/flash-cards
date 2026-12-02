@@ -1275,16 +1275,12 @@ export interface ReviewResponse {
   score?: WordScore | null
 }
 
-/** One count (weekly or monthly) of the rating day after an answer (docs/32 §8.1 `score.today`). */
-export interface WordScoreDay {
-  points: number
-  /** null while the count is on the old rules. */
-  cap: number | null
-  category: 'free' | 'pro'
-  /** [used, limit] of the day; the limit is null on the old rules. */
-  new: [number, number | null]
-  review: [number, number | null]
-}
+/**
+ * One count (weekly or monthly) of the rating day after an answer (docs/32 §8.1 `score.today`): the same shape as `score_today` of
+ * "Today" (docs/44 §4) - `points` / `cap` are the whole count (words + games) and the most it can hold, `words` the word part under its
+ * own cap (what "the day is at its cap" means), `practice` the games; `words` / `practice` absent on an older server.
+ */
+export type WordScoreDay = Omit<ScoreTodayCount, 'remaining'>
 
 /** The `score` block of the answer of the training and of the game (docs/32 §8.1). */
 export interface WordScore {

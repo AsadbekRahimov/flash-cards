@@ -633,8 +633,13 @@ export const useTrainingStore = defineStore('training', {
       const points = score.week > 0 ? score.week : Math.max(0, score.month)
       const day = score.today
       // The day is at its cap only when the monthly count (`today_month`, sent when it differs from the weekly one) is full too: a
-      // Free week at its cap with a Pro month that still grows gets points.
-      const full = (count: WordScoreDay | null): boolean => count !== null && count.cap !== null && count.points >= count.cap
+      // Free week at its cap with a Pro month that still grows gets points. The cap is the cap of the WORDS (`words`, docs/44 §4): the
+      // points of the games sit on top of it and never fill it; an older server sends the word part as `points` / `cap` themselves.
+      const full = (count: WordScoreDay | null): boolean => {
+        if (count === null) return false
+        const words = count.words ?? count
+        return words.cap !== null && words.points >= words.cap
+      }
       const atCap = full(day) && (score.today_month === null || full(score.today_month))
       const capped = atCap && !this.scoreCapNoted
       if (capped) this.scoreCapNoted = true

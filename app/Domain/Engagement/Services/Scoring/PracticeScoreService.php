@@ -43,7 +43,7 @@ use LogicException;
  * after the day. Nothing of the league inside the transaction: the outcome says `firstCreditOfDay`, the hooks seat the learner after the
  * commit.
  *
- * Statements (PracticeScoreBudgetTest): off / unpaid / nothing earned - 0; a credit on a day that has its row - 3 (day FOR UPDATE, INSERT
+ * Statements (PracticeScoreServiceTest, PracticeScoreSessionTest): off / unpaid / nothing earned - 0; a credit on a day that has its row - 3 (day FOR UPDATE, INSERT
  * credit, UPDATE day); the first credit of the rating day +2 (the periods read, INSERT day), +2 more for the first of a week / month.
  */
 #[Scoped]

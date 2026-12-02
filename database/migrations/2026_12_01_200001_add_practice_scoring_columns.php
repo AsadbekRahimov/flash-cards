@@ -23,25 +23,20 @@ use Illuminate\Support\Facades\Schema;
  *                          journal; NULL = never settled: before this release, points off, expired).
  *
  * PostgreSQL: `ADD COLUMN … DEFAULT` and the widening of a varchar touch the catalog only (no rewrite, no index on the new columns - the
- * UPDATE of a day row stays HOT); the partial unique index is built CONCURRENTLY outside the migrator's transaction (the journal may hold
- * rows). SQLite does not enforce varchar lengths, so the widening is skipped there; the NOT NULL of `lexeme_id` / `word_id` is edited in
- * the stored definition of the table (the documented way; the rebuild Laravel would do inside a transaction drops the rows of the
- * tables that reference it - see 2026_10_28_400001).
+ * UPDATE of a day row stays HOT). The CHECKs are added `NOT VALID` - a catalog change, no scan of `learner_lexemes` (millions of rows) or of
+ * the journal under the ACCESS EXCLUSIVE lock of this transaction; they bind every new row at once and are validated by the next migration
+ * (`2026_12_01_200002`, outside a transaction, under a lock that lets the answers through), which also builds the partial unique index
+ * CONCURRENTLY. So this migration is ONE transaction: a failure in the middle leaves nothing behind and the run is simply repeated.
+ * SQLite does not enforce varchar lengths, so the widening is skipped there; the NOT NULL of `lexeme_id` / `word_id` is edited in the
+ * stored definition of the table (the documented way; the rebuild Laravel would do inside a transaction drops the rows of the tables
+ * that reference it - see 2026_10_28_400001).
  *
- * down(): the rows the narrower shape cannot hold are folded first (`practice` credits deleted, `lesson_review` sources turned into
- * `training`), then everything is put back as 2026_11_25_300004 / 300101 left it.
+ * down(): the rows the narrower shape cannot hold are folded first (`practice` credits deleted, `lesson_review` / `lesson_fail` sources
+ * turned into `training`), then everything is put back as 2026_11_25_300004 / 300101 left it. Roll 2026_12_01_200002 back first (the
+ * migrator does).
  */
 return new class extends Migration
 {
-    /**
-     * CONCURRENTLY is incompatible with the migrator's transaction.
-     *
-     * @var bool
-     */
-    public $withinTransaction = false;
-
-    private const PRACTICE_UNIQUE = 'score_credits_practice_session_unique';
-
     private const DAY_COLUMNS = ['practice_count', 'practice_raw', 'week_practice_sessions', 'week_practice', 'month_practice_sessions', 'month_practice'];
 
     private const SESSION_COLUMNS = ['rating_earned', 'rating_week', 'rating_month'];
@@ -70,31 +65,27 @@ return new class extends Migration
             DB::statement('ALTER TABLE score_credits ALTER COLUMN kind TYPE varchar(8)');
             DB::statement('ALTER TABLE learner_lexemes ALTER COLUMN confirmed_source TYPE varchar(16)');
 
+            // NOT VALID: a catalog change; 2026_12_01_200002 validates the existing rows outside a transaction.
             DB::statement('ALTER TABLE score_credits DROP CONSTRAINT IF EXISTS score_credits_source_check');
-            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_source_check CHECK (source IN ('training','group_lesson','game','lesson_review','practice'))");
+            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_source_check CHECK (source IN ('training','group_lesson','game','lesson_review','practice')) NOT VALID");
             DB::statement('ALTER TABLE score_credits DROP CONSTRAINT IF EXISTS score_credits_kind_check');
-            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_kind_check CHECK (kind IN ('new','review','long','practice'))");
+            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_kind_check CHECK (kind IN ('new','review','long','practice')) NOT VALID");
             DB::statement('ALTER TABLE score_credits DROP CONSTRAINT IF EXISTS score_credits_practice_shape_check');
             // A practice credit has no word and carries its raw points; a word credit has its lexeme.
-            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_practice_shape_check CHECK ((source = 'practice') = (lexeme_id IS NULL) AND (source <> 'practice' OR raw_points IS NOT NULL))");
+            DB::statement("ALTER TABLE score_credits ADD CONSTRAINT score_credits_practice_shape_check CHECK ((source = 'practice') = (lexeme_id IS NULL) AND (source <> 'practice' OR raw_points IS NOT NULL)) NOT VALID");
             DB::statement('ALTER TABLE learner_lexemes DROP CONSTRAINT IF EXISTS learner_lexemes_confirmed_source_check');
-            DB::statement("ALTER TABLE learner_lexemes ADD CONSTRAINT learner_lexemes_confirmed_source_check CHECK (confirmed_source IN ('training','game','lesson_review','legacy'))");
+            DB::statement("ALTER TABLE learner_lexemes ADD CONSTRAINT learner_lexemes_confirmed_source_check CHECK (confirmed_source IN ('training','game','lesson_review','lesson_fail','legacy')) NOT VALID");
             DB::statement('ALTER TABLE learner_score_days DROP CONSTRAINT IF EXISTS learner_score_days_practice_check');
-            DB::statement('ALTER TABLE learner_score_days ADD CONSTRAINT learner_score_days_practice_check CHECK (week_practice >= 0 AND week_practice <= week_points AND month_practice >= 0 AND month_practice <= month_points)');
+            DB::statement('ALTER TABLE learner_score_days ADD CONSTRAINT learner_score_days_practice_check CHECK (week_practice >= 0 AND week_practice <= week_points AND month_practice >= 0 AND month_practice <= month_points) NOT VALID');
         }
-
-        DB::statement('DROP INDEX '.$this->concurrently().'IF EXISTS '.self::PRACTICE_UNIQUE);
-        DB::statement('CREATE UNIQUE INDEX '.$this->concurrently().self::PRACTICE_UNIQUE." ON score_credits (source_id) WHERE source = 'practice'");
     }
 
     public function down(): void
     {
-        DB::statement('DROP INDEX '.$this->concurrently().'IF EXISTS '.self::PRACTICE_UNIQUE);
-
         // What the narrower shape cannot hold.
         DB::table('score_credits')->where('source', 'practice')->delete();
         DB::table('score_credits')->where('source', 'lesson_review')->update(['source' => 'training']);
-        DB::table('learner_lexemes')->where('confirmed_source', 'lesson_review')->update(['confirmed_source' => 'training']);
+        DB::table('learner_lexemes')->whereIn('confirmed_source', ['lesson_review', 'lesson_fail'])->update(['confirmed_source' => 'training']);
 
         if (DB::getDriverName() === 'pgsql') {
             DB::statement('ALTER TABLE learner_score_days DROP CONSTRAINT IF EXISTS learner_score_days_practice_check');
@@ -165,10 +156,5 @@ return new class extends Migration
                 DB::statement('PRAGMA writable_schema = OFF');
             }
         });
-    }
-
-    private function concurrently(): string
-    {
-        return DB::getDriverName() === 'pgsql' && DB::connection()->transactionLevel() === 0 ? 'CONCURRENTLY ' : '';
     }
 };

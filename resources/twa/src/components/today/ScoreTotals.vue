@@ -24,7 +24,10 @@ const since = computed(() => {
 
 /** One quiet line under the numbers: the month on the old rules, or when "all time" begins. */
 const note = computed(() => {
-  if (props.totals.month === null) return t('score.totals.month_v1')
+  if (props.totals.month === null) {
+    const date = props.totals.counted_since ? formatDate(props.totals.counted_since, 'dayMonthYear', locale.value) : ''
+    return date === '' ? t('score.totals.month_v1_plain') : t('score.totals.month_v1', { date })
+  }
   if (props.totals.all_time === null) return since.value
   return ''
 })

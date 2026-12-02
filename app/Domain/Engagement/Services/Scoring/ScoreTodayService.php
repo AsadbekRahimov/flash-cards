@@ -120,7 +120,7 @@ final class ScoreTodayService
 
     /**
      * The three numbers (docs/44 §4): `week` / `month` null while their count is on v1 (the month of December before the first of January),
-     * `all_time` null until a day of a month on v2 exists; `counted_since` - the start of the rules v2, null when there is none.
+     * `all_time` null until a day of a month on v2 exists; `counted_since` - the first day of the first month on v2 ({@see ScoreRules::allTimeStart()}), null when there is none.
      *
      * @param  array<string, mixed>  $scalars
      * @return array{week: int|null, month: int|null, all_time: int|null, counted_since: string|null}|null
@@ -136,7 +136,7 @@ final class ScoreTodayService
             'week' => $week->version >= 2 ? (int) $scalars['score_tw'] : null,
             'month' => $month->version >= 2 ? (int) ($scalars['score_tm'] ?? 0) : null,
             'all_time' => $month->version >= 2 || $allTime > 0 ? $allTime : null,
-            'counted_since' => $this->rules->version(2)?->startsOn,
+            'counted_since' => $this->rules->allTimeStart(),
         ];
     }
 

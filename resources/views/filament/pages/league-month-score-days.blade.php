@@ -21,6 +21,7 @@
                     <th class="lm-num">{{ __('admin.league_month.days.month_new') }}</th>
                     <th class="lm-num">{{ __('admin.league_month.days.month_review') }}</th>
                     <th class="lm-num">{{ __('admin.league_month.days.month_long') }}</th>
+                    <th class="lm-num">{{ __('admin.league_month.days.month_practice') }}</th>
                     <th>{{ __('admin.league_month.days.capped') }}</th>
                     <th class="lm-num">{{ __('admin.league_month.days.raw_points') }}</th>
                     <th class="lm-num">{{ __('admin.league_month.days.revision') }}</th>
@@ -36,6 +37,7 @@
                         <td class="lm-num">{{ $day['month_new'] }}</td>
                         <td class="lm-num">{{ $day['month_review'] }}</td>
                         <td class="lm-num">{{ $day['month_long'] }}</td>
+                        <td class="lm-num">{{ $day['month_practice'] }}</td>
                         <td class="{{ $day['capped'] ? 'lm-warn' : '' }}">{{ $day['capped'] ? __('admin.common.yes') : __('admin.common.no') }}</td>
                         <td class="lm-num">{{ $day['raw_points'] }}</td>
                         <td class="lm-num">{{ $day['revision'] > 0 ? $day['revision'] : '—' }}</td>

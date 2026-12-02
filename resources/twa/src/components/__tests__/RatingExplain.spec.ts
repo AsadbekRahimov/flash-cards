@@ -13,7 +13,7 @@ const text = (props: Record<string, unknown>): string => {
 describe('RatingExplain (docs/44 §4)', () => {
   it('says what the week, the month and all time count, with the table of the month', () => {
     expect(text({ period: 'week', v2: true })).toContain('все 7 дней')
-    expect(text({ period: 'month', v2: true, category: 'pro' })).toBe('Месяц: баллы с 1-го числа. Место — среди всех учеников Pro; лучшие трое получают приз.')
+    expect(text({ period: 'month', v2: true, category: 'pro' })).toBe('Месяц: баллы с 1-го числа. Место — среди всех учеников Pro; лучшие могут получить приз.')
     expect(text({ period: 'all_time', v2: true, since: '2027-01-01' })).toContain('Баллы до этой даты сюда не входят')
   })
 

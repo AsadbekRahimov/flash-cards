@@ -41,9 +41,12 @@ use LogicException;
  *   3. `learner_lexemes` of (learner, lexeme) FOR UPDATE - the attempt of the rating day (league zone, the moment the server accepts the
  *      answer). Spent already → `already_today`, nothing written. Else the attempt is spent now: a failed / assisted / revealed / unchecked
  *      answer only marks it (`closed`);
- *   4. a passed answer on a lexeme never confirmed: in the review of the lesson (`lesson_review`) it is the NEW word (`new`, once in the
- *      learner's history); from any other source the lexeme is confirmed SILENTLY (`confirmed_on`, no points) and the answer goes on as
- *      a repetition - a word that skipped its review pays `review` on its first due, never `new`;
+ *   4. a lexeme never confirmed: in the review of the lesson (`lesson_review`) the first serve settles the new word - right is `new` (once
+ *      in the learner's history), wrong closes the day AND marks the lexeme (`lesson_fail`: no `new` later, О4). From any other source
+ *      (the daily review, the game) the word is in play only when its card pays a repetition today: then a right answer confirms the lexeme
+ *      SILENTLY (no points) and pays `review` / `long`, a wrong one closes the day; a card that pays nothing (`early` / `same_cycle` /
+ *      `not_due` - the word released from the steps of the lesson an hour ago, a pulled card) writes NOTHING, whatever the verdict: the
+ *      attempt of the day stays open for the review of the lesson (docs/44 §2.2, review finding 3);
  *   5. a repetition pays when the card was `review`, its scheduled due (`last_reviewed_at + interval_days`, not `next_review_at`) has come
  *      (60 s of slack), the due was not paid for yet (`last_credit_due_at`) and the card was not studied earlier the same rating day -
  *      `long` when the interval before was at least `long_interval_days`. Otherwise `early` / `same_cycle` / `not_due`: the attempt is
@@ -125,6 +128,29 @@ final class WordScoreService implements AnswerScoreRecorder
         }
 
         $changes = ['last_attempt_on' => StoredDate::of($day)];
+        $paidDue = $lexeme->last_credit_due_at === null ? null : CarbonImmutable::instance($lexeme->last_credit_due_at)->utc();
+        $unconfirmed = $lexeme->confirmed_on === null;
+
+        if ($unconfirmed && $answer->source === ScoreSource::LessonReview) {
+            // The review of the lesson settles the new word on its first serve: right - paid; wrong - gone for good (О4, docs/44 §2.2).
+            $changes += $this->confirmation($answer, $now);
+            if ($answer->verdict !== AnswerVerdict::Passed) {
+                $this->updateLexeme($answer, $changes);
+
+                return WordScoreOutcome::skipped(WordScoreReason::Closed, $this->visibleOn($now));
+            }
+            $changes += $this->paidDueOfConfirmation($answer, $paidDue, $now);
+
+            return $this->credit($answer, ScoreKind::New, $day, $now, $changes, $lexeme);
+        }
+
+        [$reason, $due] = $this->repetition($answer->before(), $paidDue, $day, $now);
+
+        if ($unconfirmed && ($reason !== null || $due === null)) {
+            // A lexeme never confirmed, outside the review of its lesson, on a card that pays no repetition today (docs/44 §2.2): the word is
+            // not in play - nothing is written, the attempt of the day stays open for the review of the lesson.
+            return WordScoreOutcome::skipped($reason ?? WordScoreReason::NotDue, $this->visibleOn($now));
+        }
 
         if ($answer->verdict !== AnswerVerdict::Passed) {
             $this->updateLexeme($answer, $changes);
@@ -132,20 +158,11 @@ final class WordScoreService implements AnswerScoreRecorder
             return WordScoreOutcome::skipped(WordScoreReason::Closed, $this->visibleOn($now));
         }
 
-        $paidDue = $lexeme->last_credit_due_at === null ? null : CarbonImmutable::instance($lexeme->last_credit_due_at)->utc();
-
-        if ($lexeme->confirmed_on === null) {
+        if ($unconfirmed) {
+            // Confirmed silently (docs/44 §2.2): the first right answer outside the review of the lesson pays no new word - the due repetition.
             $changes += $this->confirmation($answer, $now);
-
-            if ($answer->source === ScoreSource::LessonReview) {
-                $changes += $this->paidDueOfConfirmation($answer, $paidDue, $now);
-
-                return $this->credit($answer, ScoreKind::New, $day, $now, $changes, $lexeme);
-            }
-            // Confirmed silently (docs/44 §2.2): the first right answer outside the review of the lesson pays no new word.
         }
 
-        [$reason, $due] = $this->repetition($answer->before(), $paidDue, $day, $now);
         if ($reason !== null || $due === null) {
             $this->updateLexeme($answer, $changes);
 
@@ -190,18 +207,23 @@ final class WordScoreService implements AnswerScoreRecorder
         $kind = null;
         $reason = null;
 
-        if ($answer->verdict === AnswerVerdict::Passed) {
+        if ($answer->source === ScoreSource::LessonReview) {
+            // The first serve of the review of the lesson settles the new word: right - paid; wrong - gone for good (О4).
             $row += $this->confirmation($answer, $now);
-
-            if ($answer->source === ScoreSource::LessonReview) {
+            if ($answer->verdict === AnswerVerdict::Passed) {
                 $row += $this->paidDueOfConfirmation($answer, null, $now);
                 $kind = ScoreKind::New;
-            } else {
-                [$reason, $due] = $this->repetition($answer->before(), null, $day, $now);
-                if ($reason === null && $due !== null) {
-                    $row['last_credit_due_at'] = self::timestamp($due);
-                    $kind = ScoreKind::Review;
-                }
+            }
+        } else {
+            [$reason, $due] = $this->repetition($answer->before(), null, $day, $now);
+            if ($reason !== null || $due === null) {
+                // Never confirmed, no repetition to pay today (docs/44 §2.2): nothing is written, the attempt of the day stays open.
+                return WordScoreOutcome::skipped($reason ?? WordScoreReason::NotDue, $this->visibleOn($now));
+            }
+            if ($answer->verdict === AnswerVerdict::Passed) {
+                $row += $this->confirmation($answer, $now);
+                $row['last_credit_due_at'] = self::timestamp($due);
+                $kind = ScoreKind::Review;
             }
         }
 
@@ -221,15 +243,17 @@ final class WordScoreService implements AnswerScoreRecorder
     }
 
     /**
-     * The columns of the confirmation of a lexeme: the first checked right answer, wherever it came from (docs/44 §2.2).
+     * The columns that settle the new word of a lexeme (docs/44 §2.2): the first checked right answer, wherever it came from - or the wrong
+     * first serve of the review of the lesson (`lesson_fail`: the new word is gone for good, О4; the day of the lexeme is kept by Tashkent, so
+     * a second round after the league midnight pays nothing either).
      *
      * @return array<string, string>
      */
     private function confirmation(ScoredAnswer $answer, CarbonImmutable $now): array
     {
-        $source = match ($answer->source) {
-            ScoreSource::Game => LexemeConfirmSource::Game,
-            ScoreSource::LessonReview => LexemeConfirmSource::LessonReview,
+        $source = match (true) {
+            $answer->source === ScoreSource::Game => LexemeConfirmSource::Game,
+            $answer->source === ScoreSource::LessonReview => $answer->verdict === AnswerVerdict::Passed ? LexemeConfirmSource::LessonReview : LexemeConfirmSource::LessonFail,
             default => LexemeConfirmSource::Training,
         };
 

@@ -44,13 +44,18 @@ final readonly class PracticeScoreOutcome
     }
 
     /**
-     * The columns of `practice_sessions` the finishing UPDATE writes (docs/44 §3.1): `rating_earned` always once settled;
-     * `rating_week` / `rating_month` - what the count got, NULL for a count still on v1 (nothing counted there) and when nothing was written.
+     * The columns of `practice_sessions` the finishing UPDATE writes (docs/44 §3.1): all NULL while the points must not be shown (`shadow`,
+     * `live` before the start of the rules - the credit is journaled, the summary says nothing; review finding 1); else `rating_earned`,
+     * and `rating_week` / `rating_month` - what the count got, NULL for a count still on v1 and when nothing was written.
      *
-     * @return array{rating_earned: int, rating_week: int|null, rating_month: int|null}
+     * @return array{rating_earned: int|null, rating_week: int|null, rating_month: int|null}
      */
     public function sessionColumns(): array
     {
+        if (! $this->visible) {
+            return ['rating_earned' => null, 'rating_week' => null, 'rating_month' => null];
+        }
+
         return [
             'rating_earned' => $this->earned,
             'rating_week' => $this->credited() && $this->week !== null && $this->week->version >= 2 ? $this->weekAdded : null,

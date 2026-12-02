@@ -788,6 +788,34 @@ describe('ProfileView', () => {
       expect(w.get('[data-testid=stat-league]').text()).toContain('7')
     })
 
+    it('docs/44 §4: shows the week, the month and all time from /today, with "—" for a count on the old rules, and nothing without them', async () => {
+      useTodayStore().data = todayData({
+        score_today: { points: 3, cap: 160, category: 'free', new: [0, 20], review: [0, 20], remaining: 157, day_ends_at: '2027-02-03T19:00:00+00:00', month: null,
+          totals: { week: 153, month: 215, all_time: 1420, counted_since: '2027-01-01' } },
+      })
+      const w = await render()
+
+      const card = w.get('[data-testid=profile-score-totals]')
+      expect(card.get('[data-testid=score-total-week]').text()).toContain('153')
+      expect(card.get('[data-testid=score-total-month]').text()).toContain('215')
+      expect(card.get('[data-testid=score-total-all-time]').text().replace(/\s/g, '')).toContain('1420')
+      w.unmount()
+
+      // The month is still on the old rules (null): a dash and the line about it, never a made-up number.
+      useTodayStore().data = todayData({
+        score_today: { points: 3, cap: 160, category: 'free', new: [0, 20], review: [0, 20], remaining: 157, day_ends_at: '2027-02-03T19:00:00+00:00', month: null,
+          totals: { week: 12, month: null, all_time: null, counted_since: '2027-01-01' } },
+      })
+      const v1 = await render()
+      expect(v1.get('[data-testid=score-total-month]').text()).toContain('—')
+      expect(v1.get('[data-testid=score-totals-note]').text()).toContain('прежним правилам')
+      v1.unmount()
+
+      // No `score_today` (the rules off, an older server) or no `totals`: no card at all.
+      useTodayStore().data = todayData()
+      expect((await render()).find('[data-testid=profile-score-totals]').exists()).toBe(false)
+    })
+
     it('has no card while nothing is known, and asks /today for nothing (its timing marks belong to the first screen)', async () => {
       const w = await render()
 

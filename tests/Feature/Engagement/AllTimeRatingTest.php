@@ -24,6 +24,7 @@ use App\Domain\Engagement\Enums\ScoreCategory;
 use App\Domain\Engagement\Enums\ScoreSource;
 use App\Domain\Engagement\Services\MonthlyRatingService;
 use App\Domain\Engagement\Services\Scoring\ScoreCorrectionService;
+use App\Domain\Engagement\Services\Scoring\ScoreRules;
 use App\Domain\Engagement\Services\Scoring\ScoreTotalsService;
 use App\Domain\Learners\Services\LearnerRegionService;
 use App\Domain\Learners\Services\LearnerSettingsService;
@@ -583,4 +584,17 @@ it('gives the periods of the open months their learner\'s region when the column
 
     expect(LearnerScorePeriod::query()->where('learner_id', $learner->id)->orderBy('starts_on')->pluck('region_code')->all())->toBe([null, 'UZ-BU'])
         ->and($april->isOpen())->toBeTrue();
+});
+
+it('counts "all time" from the 1st of the first month on v2: a start in the middle of a month gives the next 1st (docs/44 §4)', function (): void {
+    $rules = app(ScoreRules::class);
+
+    config()->set('leagues.scoring.versions.2.starts_on', '2026-12-07');
+    expect($rules->allTimeStart())->toBe('2027-01-01');
+
+    config()->set('leagues.scoring.versions.2.starts_on', '2027-02-01');
+    expect($rules->allTimeStart())->toBe('2027-02-01');
+
+    config()->set('leagues.scoring.versions.2.starts_on', null);
+    expect($rules->allTimeStart())->toBeNull();
 });

@@ -37,8 +37,9 @@ final readonly class SummaryView
     /**
      * The `rating` block of a finished session from its `rating_*` columns (docs/44 §3.2): `earned` - the first-try right elements,
      * `week` / `month` - what each count got (null: the count was on v1), `reason` - credited | limit (the paid sessions of the day were
-     * spent) | nothing (nothing earned) | unpaid (a retry, a session dropped before its end) | not_counted (both counts on v1). Null when
-     * the session was never settled.
+     * spent) | nothing (nothing earned) | unpaid (a retry, a session dropped before its end) | not_counted (defensive: earned, paid, yet
+     * no count took it - the finish writes NULL columns while the points must not be shown, so it is not expected). Null when the session
+     * was never settled or the points were not shown at its finish (`shadow`, `live` before the start).
      *
      * @return array{earned: int, week: int|null, month: int|null, reason: string}|null
      */

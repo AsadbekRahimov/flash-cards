@@ -235,6 +235,6 @@ describe('TodayView — "Today N of 100" (docs/32 §8.2)', () => {
 
     expect(w.get('[data-testid=score-total-week]').text()).toContain('12')
     expect(w.get('[data-testid=score-total-month]').text()).toContain('—')
-    expect(w.get('[data-testid=score-totals-note]').text()).toContain('прежним правилам')
+    expect(w.get('[data-testid=score-totals-note]').text()).toBe('Этот месяц считается по прежним правилам — новые начнутся с 1 января 2027 г.')
   })
 })
