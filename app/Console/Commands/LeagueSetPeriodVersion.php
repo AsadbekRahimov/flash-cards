@@ -134,7 +134,8 @@ final class LeagueSetPeriodVersion extends Command
         if ($result['written'] && $to === 1) {
             $this->line('`learner_score_periods` and the rows of the days are untouched: the table of the period now reads `learner_daily_stats`.');
             if ($period === 'month') {
-                $this->line("{$result['dropped']} rows of league_month_scores dropped and the cached tops forgotten: run `php artisan leagues:refresh-month --full` to rebuild the month from the statistics.");
+                $this->line("{$result['dropped']} rows of league_month_scores dropped and the cached tops forgotten.");
+                $this->line('Run `php artisan leagues:refresh-month --full` to rebuild the month from the statistics.');
             } else {
                 $this->line('The cached standings of the groups of the week are forgotten.');
             }

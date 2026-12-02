@@ -245,6 +245,23 @@ it('pays a timed game at its clock: the pairs matched at the first try, settled 
         ->and(pscDay($learner)?->week_practice)->toBe(3);
 });
 
+it('shows no rating block while the points must not be shown - shadow, live before the start - though the credit is journaled', function (string $mode, string $startsOn): void {
+    config(['leagues.scoring.mode' => $mode, 'leagues.scoring.versions.2.starts_on' => $startsOn]);
+    [$learner, $course] = pscWorld();
+
+    $session = pscPlay($learner, pscOpen($learner, $course->slug), ['right', 'typo', 'wrong', 'skip', 'right']);
+
+    $row = PracticeSession::query()->findOrFail($session['id']);
+    expect($session['summary']['rating'])->toBeNull()
+        ->and([$row->rating_earned, $row->rating_week, $row->rating_month])->toBe([null, null, null])
+        ->and(pscCall($learner, 'GET', "sessions/{$session['id']}")->json('summary.rating'))->toBeNull()
+        // recorded for the calibration / the start to come, counted by nobody
+        ->and(ScoreCredit::query()->where('source', 'practice')->sole()->raw_points)->toBe(3)
+        ->and(ScoreCredit::query()->sole()->week_points)->toBe(0)
+        ->and(pscDay($learner)?->practice_raw)->toBe(3)
+        ->and(pscDay($learner)?->week_points)->toBe(0);
+})->with(['shadow' => ['shadow', '2026-11-01'], 'live before the start' => ['live', '2026-12-07']]);
+
 it('shows no rating block with the points off or the practice switched off, and writes nothing', function (string $mode, bool $practice): void {
     config(['leagues.scoring.mode' => $mode, 'leagues.scoring.practice_enabled' => $practice]);
     [$learner, $course] = pscWorld();

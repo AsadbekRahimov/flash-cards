@@ -50,7 +50,7 @@ function rsbResource(?WordScoreOutcome $score): array
 }
 
 it('gives the score block of a visible outcome as toApi() and null otherwise', function (): void {
-    $week = new ScoreDayCount(ScoreCategory::Free, 2, 12, 100, 3, 20, 2, 20);
+    $week = new ScoreDayCount(ScoreCategory::Free, 2, 12, 100, 3, 20, 2, 20, 0, 0, 3, 20);
     $visible = new WordScoreOutcome(WordScoreReason::Credited, ScoreKind::Long, 5, 5, 5, $week, $week, visible: true);
 
     expect(rsbResource($visible)['score'])->toBe([

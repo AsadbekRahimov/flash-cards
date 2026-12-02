@@ -204,38 +204,34 @@ final class WordScoreService implements AnswerScoreRecorder
             'lexeme_id' => $answer->lexemeId,
             'last_attempt_on' => StoredDate::of($day),
         ];
-        $kind = null;
-        $reason = null;
+        $passed = $answer->verdict === AnswerVerdict::Passed;
 
         if ($answer->source === ScoreSource::LessonReview) {
             // The first serve of the review of the lesson settles the new word: right - paid; wrong - gone for good (О4).
             $row += $this->confirmation($answer, $now);
-            if ($answer->verdict === AnswerVerdict::Passed) {
+            if ($passed) {
                 $row += $this->paidDueOfConfirmation($answer, null, $now);
-                $kind = ScoreKind::New;
             }
+            $kind = ScoreKind::New;
         } else {
             [$reason, $due] = $this->repetition($answer->before(), null, $day, $now);
             if ($reason !== null || $due === null) {
                 // Never confirmed, no repetition to pay today (docs/44 §2.2): nothing is written, the attempt of the day stays open.
                 return WordScoreOutcome::skipped($reason ?? WordScoreReason::NotDue, $this->visibleOn($now));
             }
-            if ($answer->verdict === AnswerVerdict::Passed) {
+            if ($passed) {
                 $row += $this->confirmation($answer, $now);
                 $row['last_credit_due_at'] = self::timestamp($due);
-                $kind = ScoreKind::Review;
             }
+            $kind = ScoreKind::Review;
         }
 
         if (LearnerLexeme::query()->insertOrIgnore($row) === 0) {
             return $this->record($answer); // somebody created it in between: it is there now, locked by the ordinary path
         }
 
-        if ($answer->verdict !== AnswerVerdict::Passed) {
+        if (! $passed) {
             return WordScoreOutcome::skipped(WordScoreReason::Closed, $this->visibleOn($now));
-        }
-        if ($kind === null) {
-            return WordScoreOutcome::skipped($reason ?? WordScoreReason::NotDue, $this->visibleOn($now));
         }
 
         // The row as it was just written (no marks yet): a long first credit writes its marks on it.

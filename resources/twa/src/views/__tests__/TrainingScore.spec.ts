@@ -179,7 +179,7 @@ describe('TrainingView — the chip of the word points (docs/32 §8.1)', () => {
 
     // The words reach their cap: said, whatever the games add.
     await grade(w, reply(flash(3), credited(3, 100, 100, { today: day(100, 100, 60) })))
-    expect(w.get('[data-testid=score-capped]').exists()).toBe(true)
+    expect(w.find('[data-testid=score-capped]').exists()).toBe(true)
   })
 
   it('reads an older server that sends the word part as points / cap themselves', async () => {
@@ -187,7 +187,7 @@ describe('TrainingView — the chip of the word points (docs/32 §8.1)', () => {
     const old = { points: 100, cap: 100, category: 'free' as const, new: [2, 20] as [number, number], review: [10, 20] as [number, number] }
     await grade(w, reply(flash(2), credited(2, 100, 100, { today: old })))
 
-    expect(w.get('[data-testid=score-capped]').exists()).toBe(true)
+    expect(w.find('[data-testid=score-capped]').exists()).toBe(true)
   })
 
   it('takes the monthly points when only the month counts on the v2 rules', async () => {

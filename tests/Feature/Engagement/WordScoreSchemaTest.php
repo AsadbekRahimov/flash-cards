@@ -189,8 +189,10 @@ it('rolls the catalog and the score tables back and forth, keeping the indexes o
         '2026_11_27_200001_add_region_code_to_score_tables',
         '2026_11_27_200002_add_region_standings_index_to_league_month_scores',
         '2026_11_27_200003_add_region_standings_index_to_learner_score_totals',
-        // The practice points and the new word of the lesson's review (docs/44 §3.1) sit on these tables too.
+        // The practice points and the new word of the lesson's review (docs/44 §3.1) sit on these tables too: the columns and the
+        // CHECKs (one transaction), then the validation and the partial unique index (outside one).
         '2026_12_01_200001_add_practice_scoring_columns',
+        '2026_12_01_200002_validate_practice_scoring_constraints',
     ];
     $migrations = array_map(fn (string $file): object => require database_path("migrations/{$file}.php"), $files);
 
@@ -233,9 +235,11 @@ it('folds what the narrower shape cannot hold when the practice columns are roll
     LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme->id, 'confirmed_on' => '2027-02-10', 'confirmed_source' => 'lesson_review']);
     ScoreCredit::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme->id, 'rating_day' => '2027-02-10', 'source' => ScoreSource::LessonReview]);
     ScoreCredit::factory()->create(['learner_id' => $learner->id, 'rating_day' => '2027-02-10', 'lexeme_id' => null, 'word_id' => null, 'source' => ScoreSource::Practice, 'source_id' => 5, 'kind' => ScoreKind::Practice, 'raw_points' => 7]);
-    $migration = require database_path('migrations/2026_12_01_200001_add_practice_scoring_columns.php');
+    $columns = require database_path('migrations/2026_12_01_200001_add_practice_scoring_columns.php');
+    $index = require database_path('migrations/2026_12_01_200002_validate_practice_scoring_constraints.php');
 
-    $migration->down();
+    $index->down();
+    $columns->down();
 
     expect(ScoreCredit::query()->count())->toBe(1)
         ->and(DB::table('score_credits')->value('source'))->toBe('training')
@@ -245,7 +249,9 @@ it('folds what the narrower shape cannot hold when the practice columns are roll
             'learner_id' => $learner->id, 'rating_day' => '2027-02-11', 'lexeme_id' => null, 'word_id' => 1, 'source' => 'training', 'source_id' => 1, 'kind' => 'new', 'week_points' => 0, 'month_points' => 0,
         ])))->toThrow(QueryException::class);
 
-    $migration->up();
+    $columns->up();
+    $index->up();
+    $index->up(); // a repeated run of the second half (an interrupted deploy) changes nothing
     expect(Schema::hasColumns('score_credits', ['raw_points']))->toBeTrue()
         ->and(array_column(Schema::getIndexes('score_credits'), 'name'))->toContain('score_credits_practice_session_unique');
 });

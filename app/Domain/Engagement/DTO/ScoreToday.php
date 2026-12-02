@@ -46,7 +46,11 @@ final readonly class ScoreToday
         ];
     }
 
-    /** The one shape of a count ({@see ScoreDayCount::toArray()}) plus what is left of the day. @return array<string, mixed> */
+    /**
+     * The one shape of a count ({@see ScoreDayCount::toArray()}) plus what is left of the day.
+     *
+     * @return array<string, mixed>
+     */
     private static function count(ScoreDayCount $count): array
     {
         $max = $count->dayMax();

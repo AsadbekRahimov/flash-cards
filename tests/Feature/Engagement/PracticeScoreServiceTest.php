@@ -259,7 +259,8 @@ it('records without counting in shadow and in live before the start: journaled, 
     expect($outcome->reason)->toBe(PracticeScoreReason::Credited)
         ->and([$outcome->weekAdded, $outcome->monthAdded])->toBe([0, 0])
         ->and($outcome->visible)->toBeFalse()
-        ->and($outcome->sessionColumns())->toBe(['rating_earned' => 15, 'rating_week' => null, 'rating_month' => null])
+        // nothing to show the learner: the session keeps NULL columns (review finding 1), the journal keeps the credit
+        ->and($outcome->sessionColumns())->toBe(['rating_earned' => null, 'rating_week' => null, 'rating_month' => null])
         ->and(ScoreCredit::query()->sole()->raw_points)->toBe(15)
         ->and(pssDay($learner->id, '2027-02-10')?->practice_raw)->toBe(15)
         ->and(pssDay($learner->id, '2027-02-10')?->week_points)->toBe(0);

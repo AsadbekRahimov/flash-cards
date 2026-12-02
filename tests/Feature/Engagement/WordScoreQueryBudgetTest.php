@@ -7,7 +7,8 @@ declare(strict_types=1);
  *
  *   off / no lexeme / the first meeting / a card in `new` or `learning` (docs/44 §2.2)   0
  *   the attempt of the day spent already                          1   learner_lexemes FOR UPDATE
- *   closed / early / same_cycle / not_due                         2   + UPDATE learner_lexemes (first attempt ever: SELECT + INSERT)
+ *   closed / early / same_cycle / not_due of a confirmed lexeme    2   + UPDATE learner_lexemes (first attempt ever: SELECT + INSERT)
+ *   a lexeme never confirmed on a card that pays nothing today     1   the lock only (nothing written, the attempt stays open - docs/44 §2.2)
  *   a credit on a day that has its row                            5   + learner_score_days FOR UPDATE, INSERT score_credits, UPDATE day
  *                                                                     (+1 when the very first credit of a lexeme is a long one: its marks)
  *   the first credit of a rating day (week and month fixed)       7   + periods read, INSERT day instead of nothing (no re-read)
@@ -108,15 +109,16 @@ it('adds exactly the budgeted statements to one answer on every path of the deci
     expect(wsbNew($learner, $lexemes[1], $monday->addMinute()))->toHaveCount(5)
         ->and(wsbRecord($learner, $known($lexemes[2]), AnswerVerdict::Passed, $monday->addMinutes(2), $due($monday)))->toHaveCount(5);
 
-    // Spent already: the lock only. Closed, early: the lock and one write.
+    // Spent already: the lock only. Closed, early (a confirmed lexeme): the lock and one write. A lexeme never confirmed on a card that pays
+    // nothing today (a wrong answer without a card, a card due tomorrow): the lock only - nothing is written (docs/44 §2.2).
     expect(wsbRecord($learner, $lexemes[1], AnswerVerdict::Passed, $monday->addMinutes(3)))->toHaveCount(1)
         ->and(wsbRecord($learner, $known($lexemes[3]), AnswerVerdict::Failed, $monday->addMinutes(4)))->toHaveCount(2)
-        ->and(wsbRecord($learner, $lexemes[4], AnswerVerdict::Failed, $monday->addMinutes(5)))->toHaveCount(2)
+        ->and(wsbRecord($learner, $lexemes[4], AnswerVerdict::Failed, $monday->addMinutes(5)))->toHaveCount(1)
         ->and(wsbRecord($learner, $known($lexemes[5]), AnswerVerdict::Passed, $monday->addMinutes(6), new CardStateBefore(RepetitionState::Review, 9, $monday->subDay())))->toHaveCount(2);
 
-    // A silent confirmation (the first right answer of a lexeme outside the review of its lesson): the first attempt ever, not due - 2;
-    // a due one - the ordinary credit (5), a long one met for the first time writes its marks too (6).
-    expect(wsbRecord($learner, $lexemes[9], AnswerVerdict::Passed, $monday->addMinutes(7), new CardStateBefore(RepetitionState::Review, 2, $monday->subDay())))->toHaveCount(2)
+    // A silent confirmation (the first right answer of a lexeme outside the review of its lesson): a card not due - the lock, nothing else
+    // (1); a due one - the ordinary credit (5), a long one met for the first time writes its marks too (6).
+    expect(wsbRecord($learner, $lexemes[9], AnswerVerdict::Passed, $monday->addMinutes(7), new CardStateBefore(RepetitionState::Review, 2, $monday->subDay())))->toHaveCount(1)
         ->and(wsbRecord($learner, $lexemes[10], AnswerVerdict::Passed, $monday->addMinutes(8), $due($monday)))->toHaveCount(5)
         ->and(wsbRecord($learner, $lexemes[11], AnswerVerdict::Passed, $monday->addMinutes(9), new CardStateBefore(RepetitionState::Review, 8, $monday->subDays(8)->subHour())))->toHaveCount(6);
 
