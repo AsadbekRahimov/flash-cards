@@ -152,10 +152,10 @@ return [
     | Word points v2 (docs/28, docs/32 §6.1; owner's decisions docs/31 §5)
     |--------------------------------------------------------------------------
     |
-    | Points for knowing words, counted per learner × lexeme on the rating day of `timezone`, in two independent counts (the week:
-    | 5 best days; the month: every day) and two tables (Free / Pro, the category fixed at the first credit of the period). Read
-    | through App\Domain\Engagement\Services\Scoring\ScoreRules. The foundation (catalog, tables, rules, periods) is in place; the
-    | crediting itself is not wired yet, so `mode` stays `off`.
+    | Points for knowing words, counted per learner × lexeme on the rating day of `timezone`, in two independent counts (the week and
+    | the month, every day of each) and two tables (Free / Pro, the category fixed at the first credit of the period), plus the points of
+    | finished practice sessions (docs/44). Read through App\Domain\Engagement\Services\Scoring\ScoreRules. `mode` stays `off` until
+    | the start (docs/44 §5).
     */
     'scoring' => [
         /** off | shadow (credits recorded, every period stays version 1, nothing shown) | live (the periods from a version's starts_on count by it). */
@@ -163,6 +163,9 @@ return [
 
         /** Game answers earn word points too (owner's decision В6) - the switch to take them out. */
         'game_enabled' => (bool) env('LEAGUES_SCORING_GAME_ENABLED', true),
+
+        /** A finished practice session earns points (docs/44 §2.2: 1 a first-try right element, ≤ `practice_per_session`, the first `practice_sessions` of a day) - the switch. */
+        'practice_enabled' => (bool) env('LEAGUES_SCORING_PRACTICE_ENABLED', true),
 
         /** Days the journal `score_credits` is kept (only days of closed months are pruned); the day totals are kept forever. */
         'credits_retention_days' => (int) env('LEAGUES_SCORING_CREDITS_RETENTION_DAYS', 180),
@@ -173,16 +176,22 @@ return [
          * not known before the launch (owner: "at once, without a shadow month"). No date = the version never starts. A period
          * counts by the greatest version whose `starts_on` is on or before the period's first day (Monday / the 1st), in `live` only.
          * Version 1 is the v1 formula above (`points`, `monthly.daily_cap`) and is not listed.
+         *
+         * Version 2 as amended on 2026-11-30 BEFORE its start (docs/44 §2; it had never counted a period, so it is edited in place): a new
+         * word pays only in the review of the lesson (`lesson_review`), a week counts all its 7 days (`best_days`), and a finished practice
+         * session pays 1 a first-try right element - `practice_per_session` at most, the first `practice_sessions` sessions of a day - ON
+         * TOP of the day cap of the word points (`day_cap` bounds the word points alone; the day's most is `day_cap + practice_sessions ×
+         * practice_per_session`).
          */
         'versions' => [
             2 => [
                 'starts_on' => env('LEAGUES_SCORING_V2_STARTS_ON'),
                 'points' => ['new' => 2, 'review' => 3, 'long' => 5],
                 'long_interval_days' => 7,
-                'best_days' => 5,
+                'best_days' => 7,
                 'limits' => [
-                    'free' => ['new' => 20, 'review' => 20, 'day_cap' => 100],
-                    'pro' => ['new' => 30, 'review' => 30, 'day_cap' => 150],
+                    'free' => ['new' => 20, 'review' => 20, 'day_cap' => 100, 'practice_sessions' => 3, 'practice_per_session' => 20],
+                    'pro' => ['new' => 30, 'review' => 30, 'day_cap' => 150, 'practice_sessions' => 3, 'practice_per_session' => 20],
                 ],
             ],
         ],

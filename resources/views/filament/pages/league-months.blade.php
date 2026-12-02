@@ -41,6 +41,10 @@
                 <dd>{{ $rules['game_enabled'] ? __('admin.league_month.rules.game_on') : __('admin.league_month.rules.game_off') }}</dd>
             </div>
             <div>
+                <dt>{{ __('admin.league_month.rules.practice') }}</dt>
+                <dd>{{ $rules['practice_enabled'] ? __('admin.league_month.rules.game_on') : __('admin.league_month.rules.game_off') }}</dd>
+            </div>
+            <div>
                 <dt>{{ __('admin.league_month.rules.retention') }}</dt>
                 <dd>{{ __('admin.league_month.rules.retention_days', ['days' => $rules['retention_days']]) }}</dd>
             </div>
@@ -54,7 +58,9 @@
                         'review' => $version['points']['review'],
                         'long' => $version['points']['long'],
                         'interval' => $version['long_interval_days'],
-                        'best' => $version['best_days'],
+                        'best' => $version['best_days'] >= 7
+                            ? __('admin.league_month.rules.best_days_all')
+                            : __('admin.league_month.rules.best_days_some', ['count' => $version['best_days']]),
                     ]) }}
                 </p>
                 <table class="lm-table">
@@ -64,6 +70,7 @@
                             <th class="lm-num">{{ __('admin.league_month.rules.limit_new') }}</th>
                             <th class="lm-num">{{ __('admin.league_month.rules.limit_review') }}</th>
                             <th class="lm-num">{{ __('admin.league_month.rules.day_cap') }}</th>
+                            <th class="lm-num">{{ __('admin.league_month.rules.limit_practice') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -73,6 +80,7 @@
                                 <td class="lm-num">{{ $limit['new'] }}</td>
                                 <td class="lm-num">{{ $limit['review'] }}</td>
                                 <td class="lm-num">{{ $limit['day_cap'] }}</td>
+                                <td class="lm-num">{{ $limit['practice_sessions'] }} × {{ $limit['practice_per_session'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>

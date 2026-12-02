@@ -24,8 +24,9 @@ use DateTimeZone;
  *   `league_months.rules_version`, `learner_score_periods.rules_version`) and is what counts from then on - a later change of the
  *   configuration never moves an open period.
  *
- * A malformed version (no valid `starts_on`, a missing weight or limit) never applies: the rules are published and reviewed with the
- * code, so a broken entry is a mistake that must not start counting anything. Nothing is cached: the configuration is in memory.
+ * A malformed version (no valid `starts_on`, a missing weight or limit - the practice limits of docs/44 included) never applies: the
+ * rules are published and reviewed with the code, so a broken entry is a mistake that must not start counting anything. Nothing is
+ * cached: the configuration is in memory.
  */
 final class ScoreRules
 {
@@ -46,6 +47,12 @@ final class ScoreRules
     public function gameEnabled(): bool
     {
         return (bool) config('leagues.scoring.game_enabled', true);
+    }
+
+    /** Whether finished practice sessions are credited (docs/44 §2.2, with a switch). */
+    public function practiceEnabled(): bool
+    {
+        return (bool) config('leagues.scoring.practice_enabled', true);
     }
 
     public function creditsRetentionDays(): int
@@ -74,6 +81,22 @@ final class ScoreRules
             ScorePeriod::Week => $local->startOfWeek(CarbonInterface::MONDAY),
             ScorePeriod::Month => $local->startOfMonth(),
         };
+    }
+
+    /**
+     * The first day "all time" counts from (docs/44 §4, §5): the 1st of the first MONTH on rules v2 - the month of `starts_on` itself when
+     * it is the 1st, else the next one (a month takes its version when it starts, so a month begun earlier stays v1). Null without v2.
+     */
+    public function allTimeStart(): ?string
+    {
+        $startsOn = $this->version(2)?->startsOn;
+        if ($startsOn === null) {
+            return null;
+        }
+
+        $start = CarbonImmutable::parse($startsOn, $this->timezone());
+
+        return ($start->day === 1 ? $start : $start->addMonthNoOverflow()->startOfMonth())->toDateString();
     }
 
     /**
@@ -174,12 +197,18 @@ final class ScoreRules
         $byCategory = [];
         foreach (['free', 'pro'] as $category) {
             $row = is_array($limits[$category] ?? null) ? $limits[$category] : [];
-            foreach (['new', 'review', 'day_cap'] as $limit) {
+            foreach (['new', 'review', 'day_cap', 'practice_sessions', 'practice_per_session'] as $limit) {
                 if (! is_numeric($row[$limit] ?? null) || (int) $row[$limit] < 0) {
                     return null;
                 }
             }
-            $byCategory[$category] = new ScoreLimits((int) $row['new'], (int) $row['review'], (int) $row['day_cap']);
+            $byCategory[$category] = new ScoreLimits(
+                (int) $row['new'],
+                (int) $row['review'],
+                (int) $row['day_cap'],
+                (int) $row['practice_sessions'],
+                (int) $row['practice_per_session'],
+            );
         }
 
         if (! is_numeric($raw['long_interval_days'] ?? null) || ! is_numeric($raw['best_days'] ?? null)) {

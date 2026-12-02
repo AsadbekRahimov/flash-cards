@@ -13,6 +13,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SegmentedNav from '@/components/ui/SegmentedNav.vue'
 import { nearestBetterRank, type BoardTableRow } from '@/composables/boardRows'
 import { formatDate } from '@/composables/format'
+import RatingExplain from '@/components/RatingExplain.vue'
 import { useRatingTabs } from '@/composables/ratingTabs'
 import { useBackButton } from '@/composables/useBackButton'
 import { useAllTimeRatingStore } from '@/stores/allTimeRating'
@@ -173,6 +174,7 @@ onMounted(() => {
   <div class="page" data-testid="all-time-view">
     <PageHeader brand :eyebrow="countedSince || undefined" :title="t('alltime.title')" large data-testid="all-time" />
     <SegmentedNav :items="ratingTabs" :ariaLabel="t('league.rating_title')" scrollable class="mb-3.5" />
+    <RatingExplain period="all_time" :v2="true" :since="data?.counted_since" />
 
     <BoardSkeleton v-if="!data && !message && !store.regionNotSet" />
 

@@ -14,15 +14,21 @@ use App\Domain\Content\Services\WordExamples;
 use App\Domain\Content\Services\WordHookResolver;
 use App\Domain\Content\Services\WordTranslationResolver;
 use App\Domain\Content\Support\Phrase;
+use App\Domain\Engagement\Enums\ScoreSource;
 use App\Domain\Learners\DTO\DayBounds;
 use App\Domain\Learners\Services\LearnerClock;
 use App\Domain\Learners\Support\LearnerRowLock;
+use App\Domain\Learning\Contracts\AnswerScoreRecorder;
+use App\Domain\Learning\DTO\CardStateBefore;
 use App\Domain\Learning\DTO\LearnerExerciseSettings;
 use App\Domain\Learning\DTO\RevealedCard;
 use App\Domain\Learning\DTO\ReviewOutcome;
+use App\Domain\Learning\DTO\ScoredAnswer;
 use App\Domain\Learning\DTO\SpellingVerdict;
 use App\Domain\Learning\DTO\TrainingStart;
 use App\Domain\Learning\DTO\TrainingStep;
+use App\Domain\Learning\DTO\WordScoreOutcome;
+use App\Domain\Learning\Enums\AnswerVerdict;
 use App\Domain\Learning\Enums\DoneReason;
 use App\Domain\Learning\Enums\ExerciseType;
 use App\Domain\Learning\Enums\RepetitionState;
@@ -33,6 +39,7 @@ use App\Domain\Learning\Support\LadderPolicy;
 use App\Domain\Learning\Support\LessonReviewState;
 use App\Domain\Learning\Support\MemoryStrength;
 use App\Domain\Localization\Services\LocaleResolver;
+use App\Domain\Practice\Support\SeededShuffle;
 use App\Models\Learner;
 use App\Models\Lesson;
 use App\Models\TrainingSession;
@@ -50,19 +57,25 @@ use Illuminate\Support\Facades\DB;
  *
  * WHAT IS ASKED. The words of ONE lesson the learner met for the first time TODAY (their own `word_repetitions` row was born in the
  * learner's local day - {@see LearnerClock::dayBoundsUtc()}, the day of the goal and the streak - and was graded at least once:
- * `state <> new`), active, in study order (by id), at most `learning.lesson_review.max_words`. The set is fixed in `meta` when the round
- * opens ({@see LessonReviewState}). Each word is asked until it is answered right, at most `max_serves_per_word` times; a word answered
+ * `state <> new`), active, at most `learning.lesson_review.max_words` (when there are more, the first ones in study order - by id - are
+ * taken). The set is fixed in `meta` when the round opens ({@see LessonReviewState}) IN A RANDOM ORDER, shuffled once there: the learner
+ * does not see the words in the order he has just studied them, and a reopened / continued round keeps the order it was opened with. Each word is asked until it is answered right, at most `max_serves_per_word` times; a word answered
  * wrong comes back after the others. Objective exercises only: "pick the translation" (meaning), "pick the word" (reverse) and - when
  * the word has a file - "pick by ear" (audio), alternating by the position of the word and its serve; a card without three distractors
  * falls back to flash (the learner's own grade), as in every mode.
+ *
+ * WHAT IT PAYS (docs/44 §2.1): the NEW word - 2 league points - for a right pick on the FIRST serve of a word in the round, when the lexeme
+ * was never confirmed ({@see AnswerScoreRecorder}, `source = lesson_review`); a wrong first serve closes the word's day (no `new` for it
+ * later), the second and third serves and a replayed round are not scored at all (`record()` is not called), a flash fallback is
+ * `Introductory` (nothing, the day stays open). With `leagues.scoring.mode = off` there is no statement.
  *
  * WHAT IT DOES NOT DO - the round is a practice, not a repetition:
  *   - the schedule is not touched: no `word_repetitions` write at all (a pass would grow the interval of a word met an hour ago - SM-2
  *     multiplies the stored interval whatever the elapsed time - and a fail would put a lapse on a word that has not had a chance yet:
  *     its first real repetition is tomorrow's, in the daily round);
- *   - no `training_reviews`, no `learner_daily_stats`: no league points (old formula or v2 - docs/32 credits only an answer to an
- *     assigned repetition, and none is assigned here), no daily goal, no streak, no achievements. That is what makes it safe to play
- *     again: a second round the same day gives exactly as little as the first;
+ *   - no `training_reviews`, no `learner_daily_stats`: no daily goal, no streak, no achievements, and no points of the
+ *     repetitions (the word points above are the only ones; the old formula of the league gets nothing). A second round the same day
+ *     gives nothing: the lexeme is confirmed, the day of the word is spent;
  *   - no new word: the Free quota is neither read nor spent.
  *
  * OPENING ({@see open()}): one transaction under the learner lock (`learners FOR NO KEY UPDATE`, then `training_sessions`, the order of
@@ -94,6 +107,7 @@ final class LessonReviewService
         private readonly SpellingGrader $grader,
         private readonly WordHookResolver $hooks,
         private readonly LadderPolicy $ladder,
+        private readonly AnswerScoreRecorder $scores,
     ) {}
 
     public function enabled(): bool
@@ -151,12 +165,13 @@ final class LessonReviewService
      * Opens (or returns) the learner's review of the lesson. Must not be called inside an outer transaction (the lost-race recovery
      * re-reads the winner's row after a unique violation).
      *
+     * @param  string|null  $orderSeed  the seed of the order of the words ({@see SeededShuffle}); random when null - a test passes its own
      * @param  Lesson  $lesson  with `stage.course` loaded ({@see CourseCatalogService::lessonWithContext()})
      *
      * @throws LessonReviewException disabled | no_new_words | no_objective_exercise
      * @throws TrainingSessionException lesson_not_available (404 for the client, as `mode: lesson`)
      */
-    public function open(Learner $learner, Lesson $lesson, string $source = 'self', ?CarbonImmutable $now = null): TrainingSession
+    public function open(Learner $learner, Lesson $lesson, string $source = 'self', ?CarbonImmutable $now = null, ?string $orderSeed = null): TrainingSession
     {
         $now ??= CarbonImmutable::now();
 
@@ -172,7 +187,7 @@ final class LessonReviewService
         $day = $this->day($learner, $now);
 
         try {
-            $result = DB::transaction(fn (): TrainingSession|LessonReviewException => $this->openLocked($learner, $lesson, $source, $now, $day));
+            $result = DB::transaction(fn (): TrainingSession|LessonReviewException => $this->openLocked($learner, $lesson, $source, $now, $day, $orderSeed ?? SeededShuffle::newSeed()));
         } catch (UniqueConstraintViolationException) {
             // Lost the race against an open that bypassed the learner lock: the winner's row serves when it is this lesson.
             /** @var TrainingSession|null $winner */
@@ -191,7 +206,7 @@ final class LessonReviewService
         return $result;
     }
 
-    private function openLocked(Learner $learner, Lesson $lesson, string $source, CarbonImmutable $now, DayBounds $day): TrainingSession|LessonReviewException
+    private function openLocked(Learner $learner, Lesson $lesson, string $source, CarbonImmutable $now, DayBounds $day, string $orderSeed): TrainingSession|LessonReviewException
     {
         LearnerRowLock::take((int) $learner->id);
 
@@ -210,11 +225,13 @@ final class LessonReviewService
             }
         }
 
-        // Read under the lock: the set is the words met today as they are now.
+        // Read under the lock: the set is the words met today as they are now (the first `max_words` of the study order), then laid
+        // out in a random order once: the order stays in `meta`, `LessonReviewState::next()` walks it.
         $words = $this->wordsMetToday((int) $learner->id, (int) $lesson->id, $day->startUtc);
         if ($words === []) {
             return new LessonReviewException(LessonReviewException::REASON_NO_NEW_WORDS);
         }
+        $words = SeededShuffle::apply($words, $orderSeed, 'lesson_review:order');
 
         $attributes = [
             'learner_id' => $learner->id,
@@ -379,8 +396,8 @@ final class LessonReviewService
         $entitlement = $this->entitlements->for($learner, $now);
         $locale = $this->locales->forTrainingSession($session, $learner);
 
-        /** @var array{0: WordRepetition, 1: SpellingVerdict|null, 2: RevealedCard|null} $accepted */
-        $accepted = DB::transaction(function () use ($session, $learner, $wordId, $answer, $quality, $serveToken, $declared, $now, $locale): array {
+        /** @var array{0: WordRepetition, 1: SpellingVerdict|null, 2: RevealedCard|null, 3: WordScoreOutcome|null} $accepted */
+        $accepted = DB::transaction(function () use ($session, $learner, $wordId, $answer, $quality, $serveToken, $declared, $now, $locale, $entitlement): array {
             /** @var TrainingSession|null $locked */
             $locked = TrainingSession::query()->select(['id', 'status', 'expires_at', 'meta'])->lockForUpdate()->find($session->id);
             if ($locked === null || ! $locked->isLiveAt($now)) {
@@ -434,6 +451,28 @@ final class LessonReviewService
             // The example the card showed: the same pick as the serve's (the row did not move - nothing writes it here).
             ['text' => $example, 'translation' => $exampleTranslation] = $this->examples->pickRow($word, $repetition, $locale, $translation->exampleTranslation);
 
+            // The word points (docs/44 §2.1): only the FIRST serve of the word in the round is scored - the new word (2) for a right pick, the
+            // closed day for a wrong one; a second chance after a mistake and a replayed round give nothing. The card is read as it is (this
+            // mode does not move it); after the locks of the session, before nothing else: `learner_lexemes → learner_score_days`.
+            $score = null;
+            if ($state->triesAt($serve['pos']) === 0) {
+                $score = $this->scores->record(new ScoredAnswer(
+                    learnerId: (int) $learner->id,
+                    lexemeId: $word->lexeme_id === null ? null : (int) $word->lexeme_id,
+                    wordId: (int) $word->id,
+                    source: ScoreSource::LessonReview,
+                    sourceId: (int) $session->id,
+                    verdict: $exercise->selfGraded() ? AnswerVerdict::Introductory : ($right ? AnswerVerdict::Passed : AnswerVerdict::Failed),
+                    before: new CardStateBefore(
+                        $repetition->state,
+                        (int) $repetition->interval_days,
+                        $repetition->last_reviewed_at === null ? null : CarbonImmutable::instance($repetition->last_reviewed_at),
+                    ),
+                    plan: $entitlement->plan,
+                    now: $now,
+                ));
+            }
+
             $state->record($right);
             $this->save((int) $session->id, $state, $now);
 
@@ -454,13 +493,13 @@ final class LessonReviewService
                 phrase: Phrase::forCard($word, $translation->locale, true),
             ) : null;
 
-            return [$repetition, $verdict, $revealed];
+            return [$repetition, $verdict, $revealed, $score];
         });
 
-        [$repetition, $verdict, $revealed] = $accepted;
+        [$repetition, $verdict, $revealed, $score] = $accepted;
 
         // The row as it is: the schedule did not move (`next_review_at`, `new_interval_days` of the answer say so).
-        return new ReviewOutcome($repetition, $this->nextStep($session, $learner, $entitlement), $verdict, $revealed);
+        return new ReviewOutcome($repetition, $this->nextStep($session, $learner, $entitlement), $verdict, $revealed, $score);
     }
 
     /**

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 /*
  * The word points in the training (docs/32 S5, §3.2, §3.7): the answer of `/review` hands its grade to the scoring core inside its
- * transaction - a lesson confirms its new words (the flash of the first meeting leaves the attempt open), a daily review pays the long
- * repetitions, a replay of the answer is a 409 that credits nothing, the legacy `quality` of a four-option card and the self-grade of a
- * flash close the attempt, a typo of a typed answer is a success (В8); the review of a lesson (`lesson_review`, docs/06 §15) gives
- * nothing; with the points off nothing of them is written. The exercise of a mature card on the form rung is the checked choice of the
+ * transaction - a lesson pays NOTHING and closes nothing (every card of it is still being learnt, docs/44 §2.2), a daily review pays the
+ * long repetitions, a replay of the answer is a 409 that credits nothing, the legacy `quality` of a four-option card and the self-grade of
+ * a flash close the attempt, a typo of a typed answer is a success (В8); the review of a lesson (`lesson_review`, docs/06 §15) does not
+ * call the core yet (T4 wires it: the new word); with the points off nothing of them is written. The exercise of a mature card on the form rung is the checked choice of the
  * translation instead of the flash while the points record (В3).
  */
 
 use App\Domain\Billing\DTO\Entitlement;
 use App\Domain\Billing\Enums\Plan;
 use App\Domain\Engagement\Enums\ScoreKind;
-use App\Domain\Engagement\Enums\ScoreSource;
 use App\Domain\Learning\DTO\LearnerExerciseSettings;
 use App\Domain\Learning\Enums\ExerciseType;
 use App\Domain\Learning\Enums\RepetitionState;
@@ -110,30 +109,31 @@ function wstDue(Learner $learner, array $wordIds, int $interval, int $repetition
     }
 }
 
-it('confirms the new words of a lesson once each and gives nothing for the review of the lesson', function (): void {
+it('pays nothing for a lesson - the meeting and the checked steps alike - and leaves every attempt of the day open', function (): void {
     ['learner' => $learner, 'headers' => $h, 'lessons' => $lessons, 'words' => $words] = wstWorld();
 
     $opened = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson', 'lesson_id' => $lessons['1.1']->id])->assertOk()->json();
     $served = wstPlay($this, $h, $opened);
     $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$opened['session_id']}/finish")->assertOk();
 
-    // Every word: a flash meeting (attempt left open), then checked steps - the first of them confirms it.
-    expect(collect($served)->filter(fn (array $c): bool => CardAnswers::typeOf($c) === ExerciseType::Flash)->count())->toBe(5);
-    $credits = ScoreCredit::query()->where('learner_id', $learner->id)->orderBy('id')->get();
-    expect($credits)->toHaveCount(5)
-        ->and($credits->pluck('kind')->unique()->all())->toBe([ScoreKind::New])
-        ->and($credits->pluck('source')->unique()->all())->toBe([ScoreSource::Training])
-        ->and($credits->pluck('source_id')->unique()->all())->toBe([(int) $opened['session_id']])
-        ->and($credits->pluck('word_id')->sort()->values()->all())->toBe($words['1.1']['active'])
-        ->and($credits->sum('week_points'))->toBe(10)
-        ->and(LearnerLexeme::query()->where('learner_id', $learner->id)->whereNotNull('confirmed_on')->count())->toBe(5)
-        ->and(LearnerScoreDay::query()->where('learner_id', $learner->id)->sole()->week_points)->toBe(10);
+    // Every word: a flash meeting, then checked steps - all of them on a card still being learnt: introductory (docs/44 §2.2).
+    expect(collect($served)->filter(fn (array $c): bool => CardAnswers::typeOf($c) === ExerciseType::Flash)->count())->toBe(5)
+        ->and(count($served))->toBeGreaterThan(5)
+        ->and(wstScoreState($learner))->toBe(['lexemes' => [], 'days' => [], 'credits' => [], 'periods' => 0])
+        ->and(WordRepetition::query()->where('learner_id', $learner->id)->where('state', RepetitionState::Review->value)->count())->toBe(5);
 
-    $before = wstScoreState($learner);
-    $this->travel(2)->minutes();
-    $review = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson_review', 'lesson_id' => $lessons['1.1']->id])->assertOk()->json();
-    expect(wstPlay($this, $h, $review))->not->toBe([])
-        ->and(wstScoreState($learner))->toBe($before);
+    // (The review of the lesson pays the new word: LessonReviewScoreTest. Skipped here - the words stay unconfirmed for the next day.)
+
+    // The next day the words of the lesson are due: the first right answer confirms each silently and pays the repetition (3), never "new".
+    $this->travel(1)->days();
+    $daily = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'daily_review'])->assertOk()->json();
+    $card = $daily['card'];
+    expect(in_array((int) $card['word_id'], $words['1.1']['active'], true))->toBeTrue();
+    $answer = $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$daily['session_id']}/review", CardAnswers::body($card))->assertOk();
+
+    expect($answer->json('score'))->toMatchArray(['kind' => 'review', 'reason' => 'credited', 'base' => 3, 'week' => 3])
+        ->and(ScoreCredit::query()->where('learner_id', $learner->id)->sole()->kind)->toBe(ScoreKind::Review)
+        ->and(LearnerLexeme::query()->where('learner_id', $learner->id)->sole()->confirmed_source)->toBe('training');
 });
 
 it('writes nothing of the word points with the points off', function (): void {

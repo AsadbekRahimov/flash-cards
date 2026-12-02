@@ -234,3 +234,28 @@ describe('PracticeSummary — timed pairs', () => {
     expect(text(render({ summary: timedSummary({ finish_reason: 'completed' }) }, 'pairs_timed'), 'summary-reason')).toBe('Все раунды пройдены!')
   })
 })
+
+describe('PracticeSummary — the rating line (docs/44 §4)', () => {
+  const rated = (rating: unknown, props: Record<string, unknown> = {}, mode: PracticeMode = 'sentence') =>
+    render({ summary: summary({ rating } as never), ...props }, mode)
+
+  it('says what was credited and how many paid games are left; the week first, else the month', () => {
+    expect(text(rated({ earned: 20, week: 20, month: 20, reason: 'credited' }, { paidLeft: 2 }), 'summary-rating')).toBe('+20 баллов рейтинга · оплачиваемых игр сегодня осталось 2')
+    expect(text(rated({ earned: 8, week: null, month: 8, reason: 'credited' }), 'summary-rating')).toBe('+8 баллов рейтинга')
+  })
+
+  it('the other reasons have a line each, and a game without `rating` has none', () => {
+    expect(text(rated({ earned: 5, week: 0, month: 0, reason: 'limit' }), 'summary-rating')).toContain('Лимит оплачиваемых игр')
+    expect(text(rated({ earned: 0, week: 0, month: 0, reason: 'nothing' }), 'summary-rating')).toContain('баллов нет')
+    expect(text(rated({ earned: 3, week: 0, month: 0, reason: 'unpaid' }), 'summary-rating')).toBe('Повтор ошибок и незавершённая игра баллов не дают')
+    expect(text(rated({ earned: 3, week: null, month: null, reason: 'not_counted' }), 'summary-rating')).toContain('прежним правилам')
+    expect(rated(null).find('[data-testid=summary-rating]').exists()).toBe(false)
+  })
+
+  it('a timed game shows it under the facts, in Uzbek too', () => {
+    const wrapper = rated({ earned: 12, week: 12, month: 12, reason: 'credited' }, {}, 'pairs_timed')
+    expect(text(wrapper, 'summary-rating')).toBe('+12 баллов рейтинга')
+    setLocale('uz')
+    expect(text(rated({ earned: 12, week: 12, month: 12, reason: 'credited' }, { paidLeft: 1 }), 'summary-rating')).toBe('+12 reyting bali · bugun hisobga olinadigan o\'yinlardan 1 ta qoldi')
+  })
+})

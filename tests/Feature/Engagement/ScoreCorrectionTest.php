@@ -21,6 +21,10 @@ use App\Domain\Learning\DTO\ScoredAnswer;
 use App\Domain\Learning\DTO\WordScoreOutcome;
 use App\Domain\Learning\Enums\AnswerVerdict;
 use App\Domain\Learning\Enums\RepetitionState;
+use App\Domain\Practice\Contracts\SessionScoreRecorder;
+use App\Domain\Practice\DTO\PracticeScoreOutcome;
+use App\Domain\Practice\DTO\ScoredSession;
+use App\Domain\Practice\Enums\PracticeMode;
 use App\Models\AuditLog;
 use App\Models\LeagueMember;
 use App\Models\LeagueMonthScore;
@@ -152,6 +156,47 @@ it('recomputes the long marks of the lexemes from the journal: voided → the ne
         ->and($marks($other))->toBe(['2027-02-03', '2027-02-03'])
         // confirmed_on / last_attempt_on / the paid due are never rolled back
         ->and(LearnerLexeme::query()->where('learner_id', $learner->id)->where('lexeme_id', $lexeme)->sole()->last_credit_due_at)->not->toBeNull();
+});
+
+/** A finished practice session of the learner with `$earned` first-try right elements, settled by the recorder (docs/44 §3.2). */
+function scPractice(Learner $learner, int $sessionId, int $earned, CarbonImmutable $now): PracticeScoreOutcome
+{
+    return DB::transaction(fn (): PracticeScoreOutcome => app(SessionScoreRecorder::class)->recordSession(
+        new ScoredSession($learner->id, $sessionId, PracticeMode::PairsTimed, $earned, true, Plan::Free, $now),
+    ));
+}
+
+it('replays the practice of a day with its raw points: a voided paid session frees its slot for the next one, a restore takes it back', function (): void {
+    $learner = Learner::factory()->create();
+    scRepeat($learner, scAt('2027-02-03 10:00'));                       // 3 word points
+    scPractice($learner, 1, 25, scAt('2027-02-03 10:10'));             // 20 (the most a session pays)
+    scPractice($learner, 2, 15, scAt('2027-02-03 10:20'));             // 15
+    scPractice($learner, 3, 10, scAt('2027-02-03 10:30'));             // 10 - the third paid session
+    scPractice($learner, 4, 8, scAt('2027-02-03 10:40'));              // the fourth: journaled with 0
+    $day = scDay($learner, '2027-02-03');
+    expect([$day->week_points, $day->week_practice, $day->week_practice_sessions, $day->practice_count, $day->practice_raw])->toBe([48, 45, 3, 4, 58]);
+    $ids = scCredits($learner, '2027-02-03');
+    $first = ScoreCredit::query()->where('source', 'practice')->where('source_id', 1)->sole();
+    $fourth = ScoreCredit::query()->where('source', 'practice')->where('source_id', 4)->sole();
+    expect($first->week_points)->toBe(20)->and($fourth->week_points)->toBe(0);
+
+    $service = app(ScoreCorrectionService::class);
+    $result = $service->void($learner, '2027-02-03', [$first->id], 'bot play', scAdmin(), now: scAt('2027-02-03 18:00'));
+
+    // 15 + 10 + 8 (the fourth session takes the freed slot) + 3 of the word = 36.
+    $day = scDay($learner, '2027-02-03');
+    expect([$result->weekPointsBefore, $result->weekPointsAfter])->toBe([48, 36])
+        ->and([$day->week_points, $day->week_practice, $day->week_practice_sessions, $day->practice_count, $day->practice_raw, $day->raw_points, $day->review_count])->toBe([36, 33, 3, 3, 33, 3, 1])
+        ->and([$day->month_points, $day->month_practice])->toBe([36, 33])
+        ->and($fourth->refresh()->week_points)->toBe(8)
+        ->and($fourth->month_points)->toBe(8)
+        ->and(ScoreCredit::query()->count())->toBe(count($ids));
+
+    $service->restore($learner, '2027-02-03', [$first->id], scAdmin(), now: scAt('2027-02-03 18:05'));
+    $day = scDay($learner, '2027-02-03');
+    expect([$day->week_points, $day->week_practice, $day->week_practice_sessions, $day->practice_count])->toBe([48, 45, 3, 4])
+        ->and($fourth->refresh()->week_points)->toBe(0)
+        ->and($first->refresh()->week_points)->toBe(20);
 });
 
 it('leaves the weekly count of a closed week as it is and still corrects the month of the day', function (): void {

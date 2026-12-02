@@ -63,7 +63,7 @@ it('finishes the open week and month by v1, then counts the next ones by v2', fu
     // A credit this week is recorded but counts by v1 (its week and month are v1): no v2 placement, the v1 one stays.
     $lexeme = Lexeme::factory()->create()->id;
     $outcome = DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learner->id, $lexeme, 1, ScoreSource::Training, 7, AnswerVerdict::Passed, null, Plan::Pro, CarbonImmutable::now()),
+        new ScoredAnswer($learner->id, $lexeme, 1, ScoreSource::LessonReview, 7, AnswerVerdict::Passed, null, Plan::Pro, CarbonImmutable::now()),
     ));
     expect([$outcome->weekAdded, $outcome->monthAdded])->toBe([0, 0])
         ->and(LeagueMember::query()->count())->toBe(1);
@@ -80,7 +80,7 @@ it('finishes the open week and month by v1, then counts the next ones by v2', fu
 
     // The first credit of the v2 week seats the learner in a group of the category of the week (Pro).
     $outcome = DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learner->id, Lexeme::factory()->create()->id, 2, ScoreSource::Training, 8, AnswerVerdict::Passed, null, Plan::Pro, CarbonImmutable::now()),
+        new ScoredAnswer($learner->id, Lexeme::factory()->create()->id, 2, ScoreSource::LessonReview, 8, AnswerVerdict::Passed, null, Plan::Pro, CarbonImmutable::now()),
     ));
     expect([$outcome->weekAdded, $outcome->monthAdded])->toBe([2, 2])
         ->and(LeagueMember::query()->orderByDesc('id')->first()?->group?->category)->toBe('pro');

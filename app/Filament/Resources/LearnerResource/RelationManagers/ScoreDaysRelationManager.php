@@ -65,6 +65,7 @@ class ScoreDaysRelationManager extends RelationManager
                     'learner_score_days.id', 'learner_score_days.learner_id', 'learner_score_days.rating_day',
                     'week_category', 'week_points', 'week_long', 'week_capped_at',
                     'month_category', 'month_points', 'month_long', 'month_capped_at',
+                    'week_practice', 'month_practice', 'month_practice_sessions',
                     'raw_points', 'revision',
                 ])
                 ->addSelect([
@@ -89,6 +90,10 @@ class ScoreDaysRelationManager extends RelationManager
                     ->label(__('admin.learners.score_days.columns.long'))
                     ->tooltip(__('admin.learners.score_days.columns.long_hint'))
                     ->state(fn (LearnerScoreDay $record): string => "{$record->week_long} / {$record->month_long}"),
+                Tables\Columns\TextColumn::make('practice')
+                    ->label(__('admin.learners.score_days.columns.practice'))
+                    ->tooltip(__('admin.learners.score_days.columns.practice_hint'))
+                    ->state(fn (LearnerScoreDay $record): string => "{$record->week_practice} / {$record->month_practice} ({$record->month_practice_sessions})"),
                 Tables\Columns\IconColumn::make('capped')
                     ->label(__('admin.learners.score_days.columns.capped'))
                     ->tooltip(fn (LearnerScoreDay $record): ?string => self::cappedHint($record))

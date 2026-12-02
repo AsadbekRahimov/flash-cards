@@ -43,6 +43,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable|null $deadline_at only a timed session: NULL until `POST /start` (docs/16 §5.5a); milliseconds
  * @property int $score the pairs matched in a timed session; changed only by the answer under the lock
+ * @property int|null $rating_earned the first-try right elements the rating points saw at the finish (docs/44 §3.1); NULL = never settled
+ * @property int|null $rating_week what the weekly count got (NULL: not settled, or the week still on the v1 rules)
+ * @property int|null $rating_month what the monthly count got (NULL: not settled, or the month still on the v1 rules)
  * @property CarbonImmutable|null $finished_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -87,6 +90,9 @@ class PracticeSession extends Model
         'finished_at',
         'deadline_at',
         'score',
+        'rating_earned',
+        'rating_week',
+        'rating_month',
     ];
 
     /** @return array<string, string> */
@@ -114,6 +120,9 @@ class PracticeSession extends Model
             // Milliseconds matter (a penalty of 2 s, a grace of 1.5 s): the cast of a date drops them.
             'deadline_at' => MillisecondDateTime::class,
             'score' => 'integer',
+            'rating_earned' => 'integer',
+            'rating_week' => 'integer',
+            'rating_month' => 'integer',
         ];
     }
 

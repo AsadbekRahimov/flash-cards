@@ -108,7 +108,7 @@ describe('FinishedView — the word points of the session (docs/32 §8.2)', () =
   })
 
   it('a session that earned nothing: no block', async () => {
-    const w = render(summary({ league_points: 0, score_session: score({ earned: 0, week_added: 0, month_added: 0, week_rating_delta: 0, capped_off: 0, today: null }) }))
+    const w = render(summary({ league_points: 0, practice_entry: { course: 'english-a1', lesson_id: 7 }, score_session: score({ earned: 0, week_added: 0, month_added: 0, week_rating_delta: 0, capped_off: 0, today: null }) }))
     await flushPromises()
 
     expect(w.find('[data-testid=score-session]').exists()).toBe(false)
@@ -134,5 +134,15 @@ describe('FinishedView — the word points of the session (docs/32 §8.2)', () =
     expect(w.get('[data-testid=score-split]').text()).toBe('haftalik reytingga +40 · oylik reytingga +65')
     expect(w.get('[data-testid=score-capped-off]').text()).toBe('5 ball kunlik limitlardan oshgani uchun hisoblanmadi')
     expect(w.get('[data-testid=score-today-line]').text()).toBe('Bugun: 100 / 100 ball')
+  })
+
+  it('docs/44: a lesson pays nothing; instead of "+0" the line says the new words are paid in the review', async () => {
+    const w = render(summary({ league_points: 0, practice_entry: { course: 'english-a1', lesson_id: 7 }, score_session: score({ earned: 0, week_added: 0, month_added: 0, week_rating_delta: 0, capped_off: 0 }) }), 'lesson')
+    await flushPromises()
+
+    expect(w.find('[data-testid=score-session]').exists()).toBe(false)
+    const hint = w.find('[data-testid=score-lesson-hint]')
+    expect(hint.text()).toBe('Баллы за новые слова — в Тренировке: +2 за каждое')
+    expect(w.text()).not.toContain('+0')
   })
 })

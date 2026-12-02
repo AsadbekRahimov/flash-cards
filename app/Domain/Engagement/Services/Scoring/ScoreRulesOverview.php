@@ -32,9 +32,10 @@ final class ScoreRulesOverview
      * @return array{
      *     mode: string,
      *     game_enabled: bool,
+     *     practice_enabled: bool,
      *     retention_days: int,
      *     starts_on: string|null,
-     *     versions: list<array{version: int, starts_on: string|null, points: array{new: int, review: int, long: int}, long_interval_days: int, best_days: int, limits: array<string, array{new: int, review: int, day_cap: int}>}>,
+     *     versions: list<array{version: int, starts_on: string|null, points: array{new: int, review: int, long: int}, long_interval_days: int, best_days: int, limits: array<string, array{new: int, review: int, day_cap: int, practice_sessions: int, practice_per_session: int}>}>,
      *     week: array{starts_on: string, version: int, stored: bool},
      *     month: array{starts_on: string, version: int, stored: bool},
      * }
@@ -47,7 +48,10 @@ final class ScoreRulesOverview
         foreach ($this->rules->versions() as $version) {
             $limits = [];
             foreach ($version->limits as $category => $limit) {
-                $limits[$category] = ['new' => $limit->new, 'review' => $limit->review, 'day_cap' => $limit->dayCap];
+                $limits[$category] = [
+                    'new' => $limit->new, 'review' => $limit->review, 'day_cap' => $limit->dayCap,
+                    'practice_sessions' => $limit->practiceSessions, 'practice_per_session' => $limit->practicePerSession,
+                ];
             }
             $versions[] = [
                 'version' => $version->version,
@@ -62,6 +66,7 @@ final class ScoreRulesOverview
         return [
             'mode' => $this->rules->mode()->value,
             'game_enabled' => $this->rules->gameEnabled(),
+            'practice_enabled' => $this->rules->practiceEnabled(),
             'retention_days' => $this->rules->creditsRetentionDays(),
             'starts_on' => $this->rules->version(2)?->startsOn,
             'versions' => $versions,

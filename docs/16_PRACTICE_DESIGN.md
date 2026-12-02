@@ -411,6 +411,8 @@ final class BattleReader
 
 ### 2.5 `practice_sessions` — сольная сессия
 
+> С 01.12.2026 (docs/44 §3.2): + `rating_earned`, `rating_week`, `rating_month` — что игра принесла рейтингу (`summary.rating` в итоге сессии); считаются на финале, `NULL` — не рассчитано (`expired`, баллы выключены).
+
 | Колонка | Тип | Описание |
 |---|---|---|
 | id | bigint PK | |
@@ -628,7 +630,7 @@ return [
         'items' => ['size' => 5, 'min' => 3],
         'pairs' => ['rounds' => 3, 'per_round' => 4, 'min_per_round' => 3],
         'dictation' => ['max_replacements' => 2, 'phrases_max' => 3],
-        'pairs_timed' => ['seconds' => 60, 'rounds' => 10, 'per_round' => 4, 'min_words' => 8, 'mismatch_penalty_ms' => 2000, 'grace_ms' => 1500],
+        'pairs_timed' => ['seconds' => 60, 'rounds' => 30, 'per_round' => 4, 'min_words' => 8, 'mismatch_penalty_ms' => 2000, 'grace_ms' => 1500],
     ],
     'content' => [
         'sentence_fragments' => ['min' => 3, 'max' => 8], 'sentence_accepted_max' => 6, 'fragment_max_length' => 40,
@@ -784,7 +786,7 @@ WHERE i.course_id = :course [AND i.lesson_id = :lesson] AND i.type = :type AND i
 
 ### 4.3a Материал «Пар на время» (`pairs_timed`)
 
-Слова — те же, что у `pairs` (§4.1, `introducedWords`: введённые ученику, активные, курс / урок), годные — с английским текстом и вариантом перевода в каждой локали снимка (`PairsMode::candidate`). Годных должно быть не меньше `max(min_words, per_round)` (8), иначе 422 `practice_not_enough_material` `reason = no_words`, `required = 8`; хватает слов, но они не складываются в раунд (все переводы совпадают) — `ambiguous`. Снимок — `rounds` (10) раундов по ровно `per_round` (4): цикл за циклом все годные слова раскладываются `PairsPacker` под seed цикла (`{seed}`, затем `{seed}:cycle:{k}`) без коллизий переводов, пока раундов не набралось: при 8 словах каждое встречается в 5 раундах — между раундами слова повторяются, внутри раунда никогда. Размер: ≤ 10 × 4 пар одной локали; слова на пределах колонок (100 / 500 символов) не помещаются в `Snapshot::MAX_BYTES` с запасом четверти, поэтому сборка **укорачивает игру** (меньше 10 раундов, `rounds` в каждом раунде — реальное число): снимок, который нельзя открыть, хуже короткой игры. Обычные слова (десятки байт) дают весь комплект из 10 раундов (~11 КБ). `SnapshotSizeTest` это закрепляет. Баттл режим не предлагает (`PracticeMode::battleable()`; `BattleInviteRequest` → 422, `BattleReader::options` его пропускает).
+Слова — те же, что у `pairs` (§4.1, `introducedWords`: введённые ученику, активные, курс / урок), годные — с английским текстом и вариантом перевода в каждой локали снимка (`PairsMode::candidate`). Годных должно быть не меньше `max(min_words, per_round)` (8), иначе 422 `practice_not_enough_material` `reason = no_words`, `required = 8`; хватает слов, но они не складываются в раунд (все переводы совпадают) — `ambiguous`. Снимок — `rounds` (30) раундов по ровно `per_round` (4): 120 пар на 60 секунд (0,5 с на пару) — раундов заведомо больше, чем успевает пройти человек, игра заканчивается по часам, а не по последнему раунду: цикл за циклом все годные слова раскладываются `PairsPacker` под seed цикла (`{seed}`, затем `{seed}:cycle:{k}`) без коллизий переводов, пока раундов не набралось: при 8 словах каждое встречается в 15 раундах — между раундами слова повторяются, внутри раунда никогда. Размер: ≤ 30 × 4 пар одной локали; слова на пределах колонок (100 / 500 символов) не помещаются в `Snapshot::MAX_BYTES` с запасом четверти, поэтому сборка **укорачивает игру** (меньше 30 раундов, `rounds` в каждом раунде — реальное число): снимок, который нельзя открыть, хуже короткой игры. Обычные слова (десятки байт) дают весь комплект из 30 раундов (~19 КБ при коротких словах; бюджет раундов — `MAX_BYTES / 1,25` = 32 КБ). `SnapshotSizeTest` это закрепляет. Баттл режим не предлагает (`PracticeMode::battleable()`; `BattleInviteRequest` → 422, `BattleReader::options` его пропускает).
 
 ### 4.4 Однозначность пар
 
@@ -1001,8 +1003,8 @@ Seed создаётся вызывающим (`PracticeSessionService`, `BattleS
 Доска, `PairsGrader::gradeChoice` и защита от раскрытия те же, что у `pairs`: клиент получает `left`/`right` карточки и `matched`; таблица `pairs` и `word_id` из ответа вычищаются (`PracticeSessionResource::NEVER_SHOWN`), неверное сопоставление не раскрывает верное (`reveal: null`). Подбор перебором стоит времени (штраф), а не безвозмездный, как в `pairs`.
 
 - **Старт часов.** `POST /practice/sessions` создаёт сессию с `deadline_at = NULL`, `score = 0` (ответ: `timed.started = false`, **`current: null`** — доска первого раунда не отдаётся до старта, иначе её можно изучить, пока часы не идут; `view()` у таймерной сессии с `deadline_at IS NULL` не проецирует элемент). `POST /practice/sessions/{id}/start` под `FOR UPDATE`: `deadline_at = now + seconds` (60 с), в `state.timed` — `started_at`; повтор (вторая вкладка, потерянный ответ) возвращает тот же `deadline_at`. Не `pairs_timed` → 409 `practice_not_timed`, завершена → 410, чужая → 404. Таймер не от открытия (загрузка экрана съела бы секунды) и не от первого ответа.
-- **Ответ** (`PracticeSessionService::answer` → `timedGate` → `accept`), после повтора `request_id` и `refuseEnded`: `deadline_at IS NULL` → 409 `practice_not_started`; `now > deadline_at + grace_ms` (1500) → сессия закрывается `time_over` **в этой же транзакции** (рекорд пишется), ошибка 409 `practice_time_over` `details {score}` бросается после commit; иначе оценка: верно → `score + 1`; неверно → `deadline_at −= mismatch_penalty_ms` (2000) — **штраф временем**, не очками (слепой перебор иначе обгонял бы честную игру), `mismatches + 1`. Тело ответа получает `penalty_ms` (2000 или 0). Повтор `request_id` отдаёт сохранённый результат, штраф второй раз не берётся; два разных неверных ответа в двух вкладках — два штрафа. Все 10 раундов собраны до дедлайна → `completed`.
-- **Счёт и дедлайн меняет только `accept()` под замком.** Клиент шлёт лишь `{left_id, right_id}` непрозрачных id; поля `score` / `deadline_at` в теле игнорируются. Потолок скорости — лимитер `twa-practice-answer` 90/мин.
+- **Ответ** (`PracticeSessionService::answer` → `timedGate` → `accept`), после повтора `request_id` и `refuseEnded`: `deadline_at IS NULL` → 409 `practice_not_started`; `now > deadline_at + grace_ms` (1500) → сессия закрывается `time_over` **в этой же транзакции** (рекорд пишется), ошибка 409 `practice_time_over` `details {score}` бросается после commit; иначе оценка: верно → `score + 1`; неверно → `deadline_at −= mismatch_penalty_ms` (2000) — **штраф временем**, не очками (слепой перебор иначе обгонял бы честную игру), `mismatches + 1`. Тело ответа получает `penalty_ms` (2000 или 0). Повтор `request_id` отдаёт сохранённый результат, штраф второй раз не берётся; два разных неверных ответа в двух вкладках — два штрафа. Все 30 раундов собраны до дедлайна → `completed` (на практике игра кончается по часам: `time_over`).
+- **Счёт и дедлайн меняет только `accept()` под замком.** Клиент шлёт лишь `{left_id, right_id}` непрозрачных id; поля `score` / `deadline_at` в теле игнорируются. Потолок скорости — лимитер `twa-practice-answer` 240/мин (вне `twa-api`).
 - **Закрытие по часам.** Лениво: `find()` / `activeFor()` / `open()` / `start()` закрывают игру с `deadline_at + grace < now` в транзакции с перечитыванием под замком (`closeTimeOver`; счёт — последний, закрывает ровно один вызов, событие `practice.session_finished` с `reason = time_over`, `score`, `deadline_at` — одно). Планировщик `practice:close-expired` после обычного `expires_at` закрывает и такие игры. `open()` не упирается в 409 `practice_session_active` на игру, у которой часы вышли.
 - **Рекорд** — §2.10; пишется в транзакции финализации (`completed`, `time_over`).
 - **Лимит Free.** Игра — обычная соло-сессия: берёт место в `PRACTICE_FREE_SESSIONS_PER_DAY`; «Повторить ошибки» нет (`retry_available: false`, `retry_of` → 409 `retry_not_available`), «Ещё раз» — новая сессия (тоже место дня).
@@ -1165,7 +1167,7 @@ afterCommit: product_events (session_finished при завершении)
   "timed": { "seconds": 60, "deadline_at": "2026-11-18T10:01:00.000Z" | null, "started": true, "score": 7, "penalty_ms": 2000 } | null }
 ```
 `timed` — только у `pairs_timed` (у остальных режимов `null`): `deadline_at` — серверный дедлайн (`null` до `start`), сдвигается раньше после каждого неверного сопоставления; осталось `deadline_at − server_now` (оба из одного ответа; клиент считает по своим часам от этой разности); `penalty_ms` — штраф одной ошибки из конфига. 201 открытия несёт то же.
-Формы `current` по режиму (для `pairs_timed` — `pairs_round` с `rounds: 10`, `progress` — собранные раунды; до `POST …/start` у `pairs_timed` `current` — `null`):
+Формы `current` по режиму (для `pairs_timed` — `pairs_round` с `rounds: 30`, `progress` — собранные раунды; до `POST …/start` у `pairs_timed` `current` — `null`):
 - `pairs_round`: `{ "id", "kind": "pairs_round", "round": 2, "rounds": 3, "left": [{id, text}], "right": [{id, text}], "matched": [["lM…","rT…"]], "mismatches": 1 }`;
 - `collocation`: `{ "id", "kind": "collocation", "text": "Let's ___ a meeting on Monday.", "options": [{id, text} ×3] }`;
 - `sentence`: как выше;
@@ -1174,9 +1176,9 @@ afterCommit: product_events (session_finished при завершении)
 - `error_hunt`: `{ "id", "kind": "error_hunt", "step": "locate"|"fix", "tokens": [{id, text}], "located": null | {"token_id", "ok", "error_token_id"}, "options": null | [{id, text} ×3] }` — ключи `located` и `options` есть всегда; до шага `locate` они `null` (§5.7).
 `status = finished` → `current: null`, `summary` (§6.4). Ошибки: 404 `practice_session_not_found`.
 
-**`POST /practice/sessions/{id}/start`** (`twa-api` + `twa-practice-answer`; без тела) — `pairs_timed`: запускает часы (§5.5a), 200 `PracticeSessionResource` с `timed.deadline_at`, `server_now` и **`current` с доской первого раунда** (до старта `current: null`); повтор — тот же `deadline_at`. Ошибки: 404, 410 `practice_session_closed`, 409 `practice_not_timed`.
+**`POST /practice/sessions/{id}/start`** (`twa-practice-answer`, вне `twa-api`; без тела) — `pairs_timed`: запускает часы (§5.5a), 200 `PracticeSessionResource` с `timed.deadline_at`, `server_now` и **`current` с доской первого раунда** (до старта `current: null`); повтор — тот же `deadline_at`. Ошибки: 404, 410 `practice_session_closed`, 409 `practice_not_timed`.
 
-**`POST /practice/sessions/{id}/answer`** (лимитеры `twa-api` + `twa-practice-answer` 90/мин) — тело:
+**`POST /practice/sessions/{id}/answer`** (лимитер `twa-practice-answer` 240/мин, вне `twa-api`) — тело:
 ```json
 { "request_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", "element_id": "eK7qM2x9Ab", "time_spent_ms": 8200,
   "answer": { "order": ["fW2…", "fQ1…", …] } }
@@ -1286,7 +1288,7 @@ afterCommit: product_events (session_finished при завершении)
 | Имя | Лимит | Маршруты | Почему отдельно |
 |---|---|---|---|
 | `twa-practice-open` | 10/мин | `POST /practice/sessions`, `POST /practice/battles` (вместе с `twa-battle-invite`) | создание = снимок + запросы материала |
-| `twa-practice-answer` | 90/мин | `…/sessions/{id}/answer`, `…/replace` | пары: до ~40 запросов/мин у быстрого ученика; `twa-api` (60) тоже действует |
+| `twa-practice-answer` | 240/мин | `…/sessions/{id}/start`, `…/answer`, `…/replace` | вне `twa-api` (60): в игре на время каждое сопоставление, верное или нет, — запрос, и 60/мин обрывали игру на ~50 парах; человек делает ≤ 2–3 касаний в секунду, лимит остаётся защитой от скрипта |
 | `twa-practice-audio` | 60/мин | оба `…/audio/{element}` | 5 клипов за раз при входе в комнату; вне `twa-api`, чтобы предзагрузка не съедала основной бюджет |
 | `twa-battle-invite` | 5/мин | `POST /practice/battles` | каждое — снимок, строка, ЛС другу |
 | `twa-battle-action` | 60/мин | accept/decline/cancel/ready/surrender/answer/audio-failed | |
@@ -1744,8 +1746,8 @@ Blob не загрузился (503/сеть) → экран показывае�
 | `tests/Unit/Practice/BattleSettingsTest` | (18.12a) нижняя граница grace `max(значение, heartbeat_write_seconds + 10)`, граница следует за heartbeat; предупреждение не выше действующего grace |
 | `tests/Feature/Practice/BattleMessengerTest` | ЛС приглашения один раз (маркер), молчание при `declined`/просроченном, 403 → `dm_blocked_at`, web_app URL. **Реализация 18.6b:** 9 тестов |
 | `tests/Feature/Practice/PracticeQueryBudgetTest` | бюджеты §13 через `QueryLog::during` |
-| `tests/Feature/Practice/PairsTimedModeTest` | «Пары на время»: 8 слов → 10 раундов по 4, без коллизий переводов в раунде, один seed — одна раскладка, 40 слов — все разные, 7 слов → `no_words` (required 8), `ambiguous`, нет списка ошибок |
-| `tests/Feature/Practice/PairsTimedSessionTest` | §5.5a: ответ до `start` → 409, `start` идемпотентен, верный +1 / неверный −2 с без смены счёта, повтор неверного без второго штрафа, грейс 1400 / 1600 мс, ленивое закрытие и планировщик `time_over`, 10 раундов → `completed`, рекорд (первый / ниже / выше / `replaced`, `expired`), лимит Free, флаг режима, нет `retry`, бюджеты запросов, миллисекунды |
+| `tests/Feature/Practice/PairsTimedModeTest` | «Пары на время»: 8 слов → 30 раундов по 4, без коллизий переводов в раунде, один seed — одна раскладка, 40 слов — каждое 3 раза (по разу в цикле), 7 слов → `no_words` (required 8), `ambiguous`, нет списка ошибок |
+| `tests/Feature/Practice/PairsTimedSessionTest` | §5.5a: ответ до `start` → 409, `start` идемпотентен, верный +1 / неверный −2 с без смены счёта, повтор неверного без второго штрафа, грейс 1400 / 1600 мс, ленивое закрытие и планировщик `time_over`, после 40 верных пар игра не кончается, 30 раундов → `completed`, рекорд (первый / ниже / выше / `replaced`, `expired`), лимит Free, флаг режима, нет `retry`, бюджеты запросов, миллисекунды |
 | `tests/Feature/Practice/PracticeAdminTest` | Filament: список/фильтры, формы по типам, действия «Проверено/Опубликовать/В архив», импорт JSON, переключатель пилота + `audit_logs`, teacher → 403 |
 | `tests/Feature/Practice/PracticeSchedulerTest` | `practice:close-expired`, `practice:battles-sweep` (expire, advance, voided при `off`) |
 | `DatabaseSchemaTest` | rollback четырёх миграций; миграция «Пар на время» (колонки, `practice_records`, отказ отката при строках `pairs_timed`) |

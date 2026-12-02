@@ -272,6 +272,12 @@ const lessonGame = computed((): PracticeModeInfo | null => {
  * it: the server tops the lesson up with learned words of the course when the game is opened.
  */
 const showLessonGame = computed(() => lessonGame.value !== null && lessonGame.value.state !== 'disabled')
+/** "Paid games today: 1 of 3" (docs/44 §4): from `/today` when this session has read it (the hub's own answer is not changed); empty - not known. */
+const paidGamesLine = computed((): string => {
+  const sessions = today.data?.score_today?.practice?.sessions
+  return sessions && sessions[1] !== null ? t('practice.hub.paid_games', { used: Math.min(sessions[0], sessions[1]), limit: sessions[1] }) : ''
+})
+
 /** The card is the step of the plan: the hub came from the plan, or its lesson is the lesson of the game of today's plan. */
 const isPlanStep = computed(() => fromPlan.value || (props.lessonId !== null && today.data?.plan?.game?.lesson_id === props.lessonId))
 /** "Step 2 of 2 · recommended now": the place of the game among the steps the plan has; "recommended now" without a plan at hand. */
@@ -422,6 +428,7 @@ onBeforeUnmount(() => {
   <div class="page" data-testid="practice-hub-view">
     <!-- The way back is Telegram's own "Back" (kit TELEGRAM.md: no "Back" of our own in the content); it leads to Today or the course. -->
     <PageHeader :eyebrow="place" :title="t('practice.hub.games_title')" :subtitle="learnedLine" large />
+    <p v-if="paidGamesLine" class="t-label-s -mt-2 mb-3 text-muted" data-testid="paid-games">{{ paidGamesLine }}</p>
 
     <LoadingState v-if="hubStatus === 'idle' || hubStatus === 'loading'" variant="cards" />
 

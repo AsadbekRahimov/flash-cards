@@ -30,6 +30,7 @@ use App\Domain\Operations\Support\CircuitBreakerFailoverRepository;
 use App\Domain\Operations\Support\CircuitBreakerFailoverStore;
 use App\Domain\Operations\Support\PureCache;
 use App\Domain\Organizations\Services\OrgRequestMemo;
+use App\Domain\Practice\Contracts\SessionScoreRecorder;
 use App\Domain\Telegram\Contracts\TelegramClient;
 use App\Domain\Telegram\Services\IrazasyedTelegramClient;
 use App\Domain\Telegram\Services\TelegramKeyboardFactory;
@@ -133,6 +134,8 @@ class AppServiceProvider extends ServiceProvider
         // The word points of an answer (docs/32 §3.1): the training and the game hand their answers to the contract, not to Engagement;
         // WordScoreHooks wraps WordScoreService with the follow-ups after the commit (achievement long_recall_25, score.day_capped).
         $this->app->bind(AnswerScoreRecorder::class, WordScoreHooks::class);
+        // The points of a finished practice session (docs/44 §3.2) go through the same wrapper: the seat in the week after the commit.
+        $this->app->bind(SessionScoreRecorder::class, WordScoreHooks::class);
 
         // Payment providers register themselves here as they land (2A.3 Stars, 2A.4 Payme,
         // 2A.5 Click); whether one is sellable is `billing.providers.<key>.enabled` (docs/13 §2.2).
@@ -421,11 +424,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(max(1, (int) config('share.events_per_minute', 30)))->by('twa-share-event|'.$key);
         });
 
-        // Practice and battle (docs/16 §7.5), all keyed by the learner. `twa-practice-answer` and the creation limiters sit
-        // on top of `twa-api`; the audio and the battle poll are OUTSIDE it, with a bucket of their own.
+        // Practice and battle (docs/16 §7.5), all keyed by the learner. The creation limiters sit on top of `twa-api`; the answers of
+        // a session, the audio and the battle poll are OUTSIDE it, with a bucket of their own.
         foreach ([
             'twa-practice-open' => 10,   // a session = a snapshot + the queries of the material
-            'twa-practice-answer' => 90, // a quick learner matches ~40 pairs a minute; `twa-api` (60) applies too
+            'twa-practice-answer' => 240, // start / answer / replace, outside `twa-api`: a match is a request, a human makes 2-3 a second at most
             'twa-practice-audio' => 60,  // 5 clips at once when a room is entered
             'twa-battle-invite' => 5,    // an invitation = a snapshot, rows, a DM to the friend
             'twa-battle-action' => 60,   // accept / decline / cancel / ready / surrender / answer / audio-failed

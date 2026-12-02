@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 /*
- * The word points of one answer (docs/28, docs/32 §3.2–§3.4, task S4): WordScoreService through its contract, inside a transaction as
- * the answer calls it. The matrix: new once in a learner's history; a repetition by the scheduled due (on time, long, early, pulled,
- * paid for already, studied the same day); a failed / assisted / revealed / unchecked answer closes the attempt of the rating day; the
- * slots and the day cap of Free and Pro, the remainder under the cap, two counts with different categories; the rating day of Tashkent
- * across midnight; a plan change inside a period; off / shadow / live before the start; the game switch; the long marks. The races are
- * in WordScoreRaceTest (PostgreSQL), the statement budget in WordScoreQueryBudgetTest.
+ * The word points of one answer (docs/28, docs/32 §3.2–§3.4, docs/44 §2; task S4 amended by T2): WordScoreService through its contract,
+ * inside a transaction as the answer calls it. The matrix: a card still being learnt (`new` / `learning`) is introductory for every
+ * source but the review of the lesson - nothing written, the attempt open; the new word is paid by the review of the lesson only, once in
+ * a learner's history; any other first right answer confirms the lexeme silently and pays a due repetition, never "new"; a repetition by
+ * the scheduled due (on time, long, early, pulled, paid for already, studied the same day); a failed / assisted / revealed / unchecked
+ * answer closes the attempt of the rating day; the slots and the day cap of Free and Pro, the remainder under the cap, two counts with
+ * different categories; the rating day of Tashkent across midnight; a plan change inside a period; off / shadow / live before the start;
+ * the game switch; the long marks. The races are in WordScoreRaceTest (PostgreSQL), the statement budget in WordScoreQueryBudgetTest.
  */
 
 use App\Domain\Billing\Enums\Plan;
@@ -55,6 +57,12 @@ function wssCard(CarbonImmutable $now, int $interval, ?float $daysAgo = null): C
     return new CardStateBefore(RepetitionState::Review, $interval, $now->subMinutes((int) round($daysAgo * 1440) + 60));
 }
 
+/** A card still being learnt: met (`new`) or in its minute steps (`learning`). */
+function wssLearning(RepetitionState $state = RepetitionState::Learning): CardStateBefore
+{
+    return new CardStateBefore($state, 0, $state === RepetitionState::New ? null : CarbonImmutable::now()->subMinutes(5));
+}
+
 function wssRecord(
     int $learnerId,
     ?int $lexemeId,
@@ -69,6 +77,12 @@ function wssRecord(
     return DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(
         new ScoredAnswer($learnerId, $lexemeId, $wordId, $source, $sourceId, $verdict, $before, $plan, $now),
     ));
+}
+
+/** The right first serve of a word in the review of its lesson: the one answer that pays a new word (docs/44 §2.2). */
+function wssNew(int $learnerId, int $lexemeId, CarbonImmutable $now, Plan|Closure $plan = Plan::Free, int $wordId = 1, int $sourceId = 7): WordScoreOutcome
+{
+    return wssRecord($learnerId, $lexemeId, AnswerVerdict::Passed, $now, wssCard($now, 1, 0.01), $plan, ScoreSource::LessonReview, $wordId, $sourceId);
 }
 
 /** @return list<int> `$count` fresh lexeme ids */
@@ -102,21 +116,45 @@ it('records nothing with the word points off, without a lexeme or at the first m
         ->and(LearnerScoreDay::query()->count())->toBe(0)
         ->and(ScoreCredit::query()->count())->toBe(0);
 
-    // The meeting left the attempt open: the first check of the same day confirms the word.
-    $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now->addMinutes(2));
+    // The meeting left the attempt open: the review of the lesson the same day pays the new word.
+    $outcome = wssNew($learner->id, $lexeme, $now->addMinutes(2));
     expect($outcome->reason)->toBe(WordScoreReason::Credited)
         ->and($outcome->kind)->toBe(ScoreKind::New)
         ->and($outcome->weekAdded)->toBe(2)
         ->and($outcome->monthAdded)->toBe(2);
 });
 
-it('credits a new word once in the learner\'s history: two copies of the lexeme, two days', function (): void {
+it('treats every answer on a card still being learnt as introductory, whatever the exercise, the verdict and the source: a lesson pays nothing and closes nothing', function (RepetitionState $state, AnswerVerdict $verdict, ScoreSource $source): void {
+    $learner = Learner::factory()->create();
+    [$lexeme] = wssLexemes(1);
+    $now = wssAt('2027-02-10 09:00');
+
+    // The meeting, the checked pick of the minute steps (right or wrong), the pretest, the same card in the game: nothing is written.
+    $outcome = wssRecord($learner->id, $lexeme, $verdict, $now, wssLearning($state), source: $source);
+    expect($outcome->reason)->toBe(WordScoreReason::Introductory)
+        ->and($outcome->toApi())->toMatchArray(['kind' => null, 'reason' => 'introductory', 'week' => 0])
+        ->and(LearnerLexeme::query()->count())->toBe(0)
+        ->and(ScoreCredit::query()->count())->toBe(0);
+
+    // The attempt of the day is open: the review of the lesson in the afternoon pays the new word (docs/44 §2.2).
+    expect(wssNew($learner->id, $lexeme, $now->addHours(5))->kind)->toBe(ScoreKind::New);
+})->with([
+    'the pick of the steps, right, in the lesson' => [RepetitionState::Learning, AnswerVerdict::Passed, ScoreSource::Training],
+    'the pick of the steps, wrong, in the lesson' => [RepetitionState::Learning, AnswerVerdict::Failed, ScoreSource::Training],
+    'the pretest "I know it" of a new card' => [RepetitionState::New, AnswerVerdict::Passed, ScoreSource::Training],
+    'a wrong pick in the group lesson' => [RepetitionState::Learning, AnswerVerdict::Failed, ScoreSource::GroupLesson],
+    'the card met today, right in the game' => [RepetitionState::Learning, AnswerVerdict::Passed, ScoreSource::Game],
+    'the card met today, wrong in the game' => [RepetitionState::Learning, AnswerVerdict::Failed, ScoreSource::Game],
+    'a hint in the game on a card in its steps' => [RepetitionState::Learning, AnswerVerdict::Assisted, ScoreSource::Game],
+]);
+
+it('pays the new word in the review of the lesson only: once in the learner\'s history, two copies of the lexeme, two days', function (): void {
     $learner = Learner::factory()->create();
     [$lexeme] = wssLexemes(1);
     $day1 = wssAt('2027-02-10 12:00');
 
-    $first = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $day1, wordId: 11);
-    $copy = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $day1->addMinutes(5), wordId: 22);
+    $first = wssNew($learner->id, $lexeme, $day1, wordId: 11);
+    $copy = wssNew($learner->id, $lexeme, $day1->addMinutes(5), wordId: 22);
 
     expect($first->kind)->toBe(ScoreKind::New)
         ->and($first->base)->toBe(2)
@@ -126,19 +164,25 @@ it('credits a new word once in the learner\'s history: two copies of the lexeme,
 
     $row = wssLexeme($learner->id, $lexeme);
     expect($row?->confirmed_on?->toDateString())->toBe('2027-02-10')
-        ->and($row?->confirmed_source)->toBe('training')
+        ->and($row?->confirmed_source)->toBe('lesson_review')
         ->and($row?->last_attempt_on?->toDateString())->toBe('2027-02-10');
 
-    // Next day the second copy is still in its minute steps: no "new" again, no repetition either.
-    $next = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $day1->addDay(), new CardStateBefore(RepetitionState::Learning, 0, $day1), wordId: 22);
-    expect($next->reason)->toBe(WordScoreReason::NotDue)
+    // Next day the second copy is still in its minute steps: introductory, nothing written.
+    $next = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $day1->addDay(), wssLearning(), wordId: 22);
+    expect($next->reason)->toBe(WordScoreReason::Introductory)
+        ->and(ScoreCredit::query()->count())->toBe(1);
+
+    // A review of another lesson with the same spelling a week later: confirmed already, not due - nothing.
+    $again = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $day1->addDays(7), wssCard($day1->addDays(7), 1, 0.01), source: ScoreSource::LessonReview, wordId: 33);
+    expect($again->reason)->toBe(WordScoreReason::Early)
         ->and(ScoreCredit::query()->count())->toBe(1);
 
     $credit = ScoreCredit::query()->sole();
     expect($credit->kind)->toBe(ScoreKind::New)
         ->and($credit->word_id)->toBe(11)
-        ->and($credit->source)->toBe(ScoreSource::Training)
+        ->and($credit->source)->toBe(ScoreSource::LessonReview)
         ->and($credit->source_id)->toBe(7)
+        ->and($credit->raw_points)->toBeNull()
         ->and($credit->rating_day->toDateString())->toBe('2027-02-10')
         ->and($credit->week_points)->toBe(2)
         ->and($credit->month_points)->toBe(2);
@@ -153,7 +197,86 @@ it('credits a new word once in the learner\'s history: two copies of the lexeme,
         ->and($day?->week_new)->toBe(1)
         ->and($day?->month_new)->toBe(1)
         ->and($day?->week_points)->toBe(2)
+        ->and($day?->week_practice)->toBe(0)
         ->and(LearnerScorePeriod::query()->count())->toBe(2);
+});
+
+it('leaves a lexeme never confirmed alone while its card pays no repetition: nothing written, the attempt open - the review of the lesson still pays the new word', function (ScoreSource $source, AnswerVerdict $verdict): void {
+    $learner = Learner::factory()->create();
+    [$lexeme] = wssLexemes(1);
+    $now = wssAt('2027-02-10 12:00');
+
+    // The word left the steps of the lesson an hour ago (review, interval 1, due tomorrow): met in the game or pulled into the daily
+    // review the same day, right or wrong - the word is not in play (review finding 3).
+    $outcome = wssRecord($learner->id, $lexeme, $verdict, $now, wssCard($now, 1, 0.04), source: $source);
+
+    expect($outcome->reason)->toBe(WordScoreReason::Early)
+        ->and($outcome->kind)->toBeNull()
+        ->and(LearnerLexeme::query()->count())->toBe(0)
+        ->and(ScoreCredit::query()->count())->toBe(0)
+        ->and(LearnerScoreDay::query()->count())->toBe(0);
+
+    // The review of the lesson in the afternoon: the new word, as if nothing had happened.
+    expect(wssNew($learner->id, $lexeme, $now->addHours(3))->kind)->toBe(ScoreKind::New);
+
+    // The same on a lexeme row that exists (closed yesterday by a wrong first serve elsewhere? no - by a due miss): the row is not touched.
+    [$other] = wssLexemes(1);
+    LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $other, 'confirmed_on' => null, 'last_attempt_on' => '2027-02-09']);
+    expect(wssRecord($learner->id, $other, $verdict, $now, wssCard($now, 1, 0.04), source: $source)->reason)->toBe(WordScoreReason::Early)
+        ->and(wssLexeme($learner->id, $other)?->last_attempt_on?->toDateString())->toBe('2027-02-09')
+        ->and(wssLexeme($learner->id, $other)?->confirmed_on)->toBeNull()
+        ->and(wssNew($learner->id, $other, $now->addHours(3))->kind)->toBe(ScoreKind::New);
+})->with([
+    'right in the game' => [ScoreSource::Game, AnswerVerdict::Passed],
+    'wrong in the game' => [ScoreSource::Game, AnswerVerdict::Failed],
+    'a hint in the game' => [ScoreSource::Game, AnswerVerdict::Assisted],
+    'right in the daily review (pulled)' => [ScoreSource::Training, AnswerVerdict::Passed],
+    'wrong in the daily review (pulled)' => [ScoreSource::Training, AnswerVerdict::Failed],
+    'the flash of the group lesson' => [ScoreSource::GroupLesson, AnswerVerdict::Revealed],
+]);
+
+it('confirms a lexeme silently only on a paid repetition; a wrong answer on a due card closes the day as for any word', function (): void {
+    $learner = Learner::factory()->create();
+    [$right, $wrong] = wssLexemes(2);
+    $now = wssAt('2027-02-10 12:00');
+
+    expect(wssRecord($learner->id, $right, AnswerVerdict::Passed, $now, wssCard($now, 3))->kind)->toBe(ScoreKind::Review)
+        ->and(wssLexeme($learner->id, $right)?->confirmed_source)->toBe('training')
+        ->and(wssRecord($learner->id, $wrong, AnswerVerdict::Failed, $now, wssCard($now, 3))->reason)->toBe(WordScoreReason::Closed)
+        ->and(wssLexeme($learner->id, $wrong)?->confirmed_on)->toBeNull()
+        ->and(wssLexeme($learner->id, $wrong)?->last_attempt_on?->toDateString())->toBe('2027-02-10')
+        ->and(wssRecord($learner->id, $wrong, AnswerVerdict::Passed, $now->addMinute(), wssCard($now, 3))->reason)->toBe(WordScoreReason::AlreadyToday);
+
+    // A review of a lesson with the same spelling later: the confirmed one is not new any more.
+    $later = $now->addDays(10);
+    expect(wssRecord($learner->id, $right, AnswerVerdict::Passed, $later, wssCard($later, 1, 0.01), source: ScoreSource::LessonReview)->reason)->toBe(WordScoreReason::Early)
+        ->and(ScoreCredit::query()->where('kind', 'new')->count())->toBe(0);
+});
+
+it('pays the due repetition of a lexeme it confirms silently: a word that skipped its review earns 3 on its first due, not 2', function (): void {
+    $learner = Learner::factory()->create();
+    [$training, $game] = wssLexemes(2);
+    $now = wssAt('2027-02-11 12:00');
+
+    $review = wssRecord($learner->id, $training, AnswerVerdict::Passed, $now, wssCard($now, 1));
+    $long = wssRecord($learner->id, $game, AnswerVerdict::Passed, $now, wssCard($now, 8), source: ScoreSource::Game);
+
+    expect($review->kind)->toBe(ScoreKind::Review)
+        ->and($review->weekAdded)->toBe(3)
+        ->and($long->kind)->toBe(ScoreKind::Long)
+        ->and($long->weekAdded)->toBe(5)
+        ->and($long->newLongLexeme)->toBeTrue()
+        ->and(wssLexeme($learner->id, $training)?->confirmed_source)->toBe('training')
+        ->and(wssLexeme($learner->id, $game)?->confirmed_source)->toBe('game')
+        // The very first row of the lexeme carries the marks of its long credit.
+        ->and(wssLexeme($learner->id, $game)?->first_long_on?->toDateString())->toBe('2027-02-11')
+        ->and(wssLexeme($learner->id, $game)?->long_free_on?->toDateString())->toBe('2027-02-11')
+        ->and(wssLexeme($learner->id, $game)?->last_credit_due_at?->toIso8601String())->toBe(wssCard($now, 8)->nominalDue()?->toIso8601String())
+        ->and(ScoreCredit::query()->pluck('kind')->map(fn (ScoreKind $k): string => $k->value)->sort()->values()->all())->toBe(['long', 'review'])
+        ->and(wssDay($learner->id, '2027-02-11')?->week_points)->toBe(8);
+
+    // The same cycle the next day: paid for already.
+    expect(wssRecord($learner->id, $game, AnswerVerdict::Passed, $now->addDay(), wssCard($now, 8))->reason)->toBe(WordScoreReason::SameCycle);
 });
 
 it('credits a repetition by the scheduled due: 3 on time, 5 after an interval of a week, 0 before the due', function (int $interval, float $daysAgo, ?ScoreKind $kind, WordScoreReason $reason, int $points): void {
@@ -176,6 +299,19 @@ it('credits a repetition by the scheduled due: 3 on time, 5 after an interval of
     'long, interval 30, overdue' => [30, 40.0, ScoreKind::Long, WordScoreReason::Credited, 5],
     'due tomorrow (pulled to now by the game or the round of hard words)' => [7, 6.0, null, WordScoreReason::Early, 0],
 ]);
+
+it('spends the attempt of a relearning card for nothing: its failure of the day closed it already', function (): void {
+    $learner = Learner::factory()->create();
+    [$lexeme] = wssLexemes(1);
+    $now = wssAt('2027-02-10 12:00');
+    LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme, 'confirmed_on' => '2027-01-20']);
+
+    $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now, new CardStateBefore(RepetitionState::Relearning, 0, $now->subMinutes(10)));
+
+    expect($outcome->reason)->toBe(WordScoreReason::NotDue)
+        ->and(wssLexeme($learner->id, $lexeme)?->last_attempt_on?->toDateString())->toBe('2027-02-10')
+        ->and(ScoreCredit::query()->count())->toBe(0);
+});
 
 it('counts the due with a minute of slack, and never a card studied earlier the same rating day', function (): void {
     $learner = Learner::factory()->create();
@@ -214,13 +350,13 @@ it('pays a scheduled due once: a game credit makes the next training answer of t
     expect(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $later, $moved)->kind)->toBe(ScoreKind::Long);
 });
 
-it('pays the due cycle with the confirmation of a new word on a due card', function (): void {
+it('pays the due cycle with the new word of the lesson\'s review on a due card', function (): void {
     $learner = Learner::factory()->create();
     [$lexeme] = wssLexemes(1);
     $now = wssAt('2027-02-10 12:00');
     $card = wssCard($now, 3);
 
-    expect(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now, $card)->kind)->toBe(ScoreKind::New)
+    expect(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now, $card, source: ScoreSource::LessonReview)->kind)->toBe(ScoreKind::New)
         ->and(wssLexeme($learner->id, $lexeme)?->last_credit_due_at?->toIso8601String())->toBe($card->nominalDue()?->toIso8601String())
         ->and(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now->addDay(), $card)->reason)->toBe(WordScoreReason::SameCycle);
 });
@@ -231,16 +367,27 @@ it('closes the attempt of the rating day with a failed, assisted, revealed or un
     $now = wssAt('2027-02-10 12:00');
     LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $known, 'confirmed_on' => '2027-01-20']);
 
-    expect(wssRecord($learner->id, $fresh, $verdict, $now)->reason)->toBe(WordScoreReason::Closed)
+    // `$fresh`: the first serve of a word in the review of its lesson goes wrong - no new word today, nor ever (owner's decision О4): the
+    // lexeme is settled as `lesson_fail`.
+    expect(wssRecord($learner->id, $fresh, $verdict, $now, wssCard($now, 1, 0.01), source: ScoreSource::LessonReview)->reason)->toBe(WordScoreReason::Closed)
         ->and(wssRecord($learner->id, $known, $verdict, $now, wssCard($now, 7))->reason)->toBe(WordScoreReason::Closed)
-        ->and(wssRecord($learner->id, $fresh, AnswerVerdict::Passed, $now->addMinute())->reason)->toBe(WordScoreReason::AlreadyToday)
+        ->and(wssNew($learner->id, $fresh, $now->addMinute())->reason)->toBe(WordScoreReason::AlreadyToday)
         ->and(wssRecord($learner->id, $known, AnswerVerdict::Passed, $now->addMinute(), wssCard($now, 7))->reason)->toBe(WordScoreReason::AlreadyToday)
         ->and(LearnerScoreDay::query()->count())->toBe(0)
         ->and(ScoreCredit::query()->count())->toBe(0)
-        ->and(wssLexeme($learner->id, $fresh)?->confirmed_on)->toBeNull();
+        ->and(wssLexeme($learner->id, $fresh)?->confirmed_on?->toDateString())->toBe('2027-02-10')
+        ->and(wssLexeme($learner->id, $fresh)?->confirmed_source)->toBe('lesson_fail');
 
-    // The next rating day the attempt is open again.
-    expect(wssRecord($learner->id, $fresh, AnswerVerdict::Passed, $now->addDay())->kind)->toBe(ScoreKind::New);
+    // After the league midnight (the learner's own day may still be the same: another round of the review) - not new any more (review
+    // finding 6): a checked answer on a word not due, the attempt of the 11th spent.
+    expect(wssRecord($learner->id, $fresh, AnswerVerdict::Passed, wssAt('2027-02-11 00:30'), wssCard(wssAt('2027-02-11 00:30'), 1, 0.5), source: ScoreSource::LessonReview)->reason)->toBe(WordScoreReason::Early)
+        ->and(ScoreCredit::query()->count())->toBe(0);
+
+    // The rating day after, the word is due (interval 1) and pays a repetition, not a new word (О4: never).
+    $later = $now->addDays(2);
+    $tomorrow = wssRecord($learner->id, $fresh, AnswerVerdict::Passed, $later, wssCard($later, 1));
+    expect($tomorrow->kind)->toBe(ScoreKind::Review)
+        ->and(wssLexeme($learner->id, $fresh)?->confirmed_source)->toBe('lesson_fail');
 })->with([AnswerVerdict::Failed, AnswerVerdict::Assisted, AnswerVerdict::Revealed, AnswerVerdict::NotChecked]);
 
 it('spends the slots of Free: the 21st new word and the 21st repetition of a day are credited with 0 and keep the slot at the limit', function (): void {
@@ -249,7 +396,7 @@ it('spends the slots of Free: the 21st new word and the 21st repetition of a day
     $now = wssAt('2027-02-10 09:00');
 
     foreach (array_slice($lexemes, 0, 21) as $i => $lexeme) {
-        $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now->addMinutes($i));
+        $outcome = wssNew($learner->id, $lexeme, $now->addMinutes($i));
     }
     expect($outcome->reason)->toBe(WordScoreReason::Capped)
         ->and($outcome->kind)->toBe(ScoreKind::New)
@@ -284,7 +431,7 @@ it('gives the remainder under the day cap: 98 of 100 and a long repetition give 
     [$opener, $long, $after] = wssLexemes(3);
     $now = wssAt('2027-02-10 09:00');
 
-    wssRecord($learner->id, $opener, AnswerVerdict::Passed, $now); // creates the day: 2 points
+    wssNew($learner->id, $opener, $now); // creates the day: 2 points
     LearnerScoreDay::query()->where('learner_id', $learner->id)->update(['week_points' => 98, 'month_points' => 98]);
     foreach ([$long, $after] as $lexeme) {
         LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $lexeme, 'confirmed_on' => '2027-01-20']);
@@ -316,13 +463,44 @@ it('gives the remainder under the day cap: 98 of 100 and a long repetition give 
         ->and(wssLexeme($learner->id, $after)?->first_long_on)->toBeNull();
 });
 
+it('bounds the word points by the cap alone: the practice points of the day sit on top of it', function (): void {
+    $learner = Learner::factory()->create();
+    [$opener, $long] = wssLexemes(2);
+    $now = wssAt('2027-02-10 09:00');
+
+    wssNew($learner->id, $opener, $now); // the day: 2 word points
+    // Three paid practice sessions of 20 (T3 writes them this way): 60 practice points, 98 word points.
+    LearnerScoreDay::query()->where('learner_id', $learner->id)->update([
+        'week_points' => 158, 'week_practice' => 60, 'week_practice_sessions' => 3,
+        'month_points' => 158, 'month_practice' => 60, 'month_practice_sessions' => 3,
+    ]);
+    LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $long, 'confirmed_on' => '2027-01-20']);
+
+    $two = wssRecord($learner->id, $long, AnswerVerdict::Passed, $now->addMinute(), wssCard($now, 10));
+
+    expect($two->weekAdded)->toBe(2)
+        ->and($two->week?->points)->toBe(160)
+        ->and($two->week?->wordPoints())->toBe(100)
+        ->and($two->week?->cap)->toBe(100)
+        ->and($two->week?->dayMax())->toBe(160)
+        ->and($two->week?->practicePoints)->toBe(60)
+        ->and($two->week?->practiceSessions)->toBe(3)
+        ->and($two->week?->practiceSessionsLimit)->toBe(3)
+        ->and($two->week?->practicePerSession)->toBe(20);
+
+    $day = wssDay($learner->id, '2027-02-10');
+    expect($day?->week_points)->toBe(160)
+        ->and($day?->week_practice)->toBe(60)
+        ->and($day?->week_capped_at)->not->toBeNull();
+});
+
 it('applies the limits of Pro: 30 new words and a cap of 150', function (): void {
     $learner = Learner::factory()->create();
     $lexemes = wssLexemes(31);
     $now = wssAt('2027-02-10 09:00');
 
     foreach ($lexemes as $i => $lexeme) {
-        $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now->addMinutes($i), plan: Plan::Pro);
+        $outcome = wssNew($learner->id, $lexeme, $now->addMinutes($i), plan: Plan::Pro);
     }
 
     expect($outcome->weekAdded)->toBe(0)
@@ -337,10 +515,10 @@ it('counts one answer in a Free week and a Pro month by the limits of each', fun
     $lexemes = wssLexemes(22);
 
     // Monday 29 March in Free fixes the week; Thursday 1 April in Pro fixes April.
-    wssRecord($learner->id, $lexemes[0], AnswerVerdict::Passed, wssAt('2027-03-29 10:00'), plan: Plan::Free);
+    wssNew($learner->id, $lexemes[0], wssAt('2027-03-29 10:00'), plan: Plan::Free);
     $thursday = wssAt('2027-04-01 10:00');
     foreach (array_slice($lexemes, 1) as $i => $lexeme) {
-        $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $thursday->addMinutes($i), plan: Plan::Pro);
+        $outcome = wssNew($learner->id, $lexeme, $thursday->addMinutes($i), plan: Plan::Pro);
     }
 
     // The 21st new word of Thursday: 0 in the Free week, 2 in the Pro month.
@@ -362,8 +540,8 @@ it('keeps the category of the week after a plan change inside it', function (): 
     $learner = Learner::factory()->create();
     [$a, $b] = wssLexemes(2);
 
-    wssRecord($learner->id, $a, AnswerVerdict::Passed, wssAt('2027-02-10 10:00'), plan: Plan::Free);
-    $pro = wssRecord($learner->id, $b, AnswerVerdict::Passed, wssAt('2027-02-11 10:00'), plan: Plan::Pro);
+    wssNew($learner->id, $a, wssAt('2027-02-10 10:00'), plan: Plan::Free);
+    $pro = wssNew($learner->id, $b, wssAt('2027-02-11 10:00'), plan: Plan::Pro);
 
     expect($pro->week?->category)->toBe(ScoreCategory::Free)
         ->and($pro->week?->cap)->toBe(100)
@@ -375,13 +553,14 @@ it('takes the rating day of Tashkent at the moment of the answer, across midnigh
     $learner = Learner::factory()->create();
     [$lexeme] = wssLexemes(1);
 
-    // 23:59:30 Tashkent on the 10th: a wrong answer closes the 10th only.
-    expect(wssRecord($learner->id, $lexeme, AnswerVerdict::Failed, wssAt('2027-02-10 23:59:30'))->reason)->toBe(WordScoreReason::Closed);
+    // 23:59:30 Tashkent on the 10th: a wrong answer on a due card closes the 10th only.
+    $late = wssAt('2027-02-10 23:59:30');
+    expect(wssRecord($learner->id, $lexeme, AnswerVerdict::Failed, $late, wssCard($late, 3))->reason)->toBe(WordScoreReason::Closed);
     // 00:00:30 Tashkent on the 11th is still the 10th in UTC (19:00:30): a new rating day.
     $after = wssAt('2027-02-11 00:00:30');
     expect($after->toDateString())->toBe('2027-02-10');
 
-    $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $after);
+    $outcome = wssNew($learner->id, $lexeme, $after);
     expect($outcome->kind)->toBe(ScoreKind::New)
         ->and(ScoreCredit::query()->sole()->rating_day->toDateString())->toBe('2027-02-11')
         ->and(wssDay($learner->id, '2027-02-11'))->not->toBeNull();
@@ -395,7 +574,7 @@ it('records without counting in shadow mode and in live before the start of the 
     $now = wssAt('2027-02-10 12:00');
     LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $old, 'confirmed_on' => '2027-01-20']);
 
-    $outcome = wssRecord($learner->id, $new, AnswerVerdict::Passed, $now);
+    $outcome = wssNew($learner->id, $new, $now);
     $long = wssRecord($learner->id, $old, AnswerVerdict::Passed, $now, wssCard($now, 8));
 
     expect($outcome->reason)->toBe(WordScoreReason::Credited)
@@ -404,7 +583,7 @@ it('records without counting in shadow mode and in live before the start of the 
         ->and($outcome->visible)->toBeFalse()
         ->and($outcome->toApi())->toBeNull()
         ->and($long->kind)->toBe(ScoreKind::Long)
-        ->and(wssRecord($learner->id, $new, AnswerVerdict::Passed, $now)->toApi())->toBeNull();
+        ->and(wssNew($learner->id, $new, $now)->toApi())->toBeNull();
 
     $day = wssDay($learner->id, '2027-02-10');
     expect($day?->week_version)->toBe(1)
@@ -431,21 +610,28 @@ it('takes the game out with the switch, and nothing else', function (): void {
         ->and(app(AnswerScoreRecorder::class)->records())->toBeTrue()
         ->and(wssRecord($learner->id, $lexeme, AnswerVerdict::Failed, $now, source: ScoreSource::Game)->reason)->toBe(WordScoreReason::Off)
         ->and(LearnerLexeme::query()->count())->toBe(0)
-        ->and(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, $now)->kind)->toBe(ScoreKind::New);
+        ->and(wssNew($learner->id, $lexeme, $now)->kind)->toBe(ScoreKind::New);
 });
 
-it('confirms a word from the game with the source of the game', function (): void {
+it('never pays a new word from the game: the first right answer there confirms the lexeme and pays the due repetition only', function (): void {
     $learner = Learner::factory()->create();
-    [$lexeme] = wssLexemes(1);
+    [$fresh, $due] = wssLexemes(2);
+    $now = wssAt('2027-02-10 12:00');
 
-    wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, wssAt('2027-02-10 12:00'), source: ScoreSource::Game, sourceId: 55);
+    // A word graduated an hour ago (interval 1, not due) and one that is due: neither is "new".
+    $early = wssRecord($learner->id, $fresh, AnswerVerdict::Passed, $now, wssCard($now, 1, 0.04), source: ScoreSource::Game, sourceId: 55);
+    $paid = wssRecord($learner->id, $due, AnswerVerdict::Passed, $now, wssCard($now, 3), source: ScoreSource::Game, sourceId: 55);
 
-    expect(wssLexeme($learner->id, $lexeme)?->confirmed_source)->toBe('game')
+    expect($early->reason)->toBe(WordScoreReason::Early)
+        ->and(wssLexeme($learner->id, $fresh))->toBeNull() // not in play today: nothing written
+        ->and($paid->kind)->toBe(ScoreKind::Review)
+        ->and(wssLexeme($learner->id, $due)?->confirmed_source)->toBe('game')
+        ->and(ScoreCredit::query()->where('kind', 'new')->count())->toBe(0)
         ->and(ScoreCredit::query()->sole()->source)->toBe(ScoreSource::Game)
         ->and(ScoreCredit::query()->sole()->source_id)->toBe(55);
 });
 
-it('reads the card and the plan only when the decision needs them', function (): void {
+it('reads the card for every answer (the learning check) and the plan only for the first credit of the day', function (): void {
     $learner = Learner::factory()->create();
     [$lexeme, $other] = wssLexemes(2);
     $now = wssAt('2027-02-10 12:00');
@@ -462,21 +648,22 @@ it('reads the card and the plan only when the decision needs them', function ():
         return Plan::Free;
     };
 
+    // A failed answer: the card is read once (is it still being learnt?), the plan never.
     wssRecord($learner->id, $lexeme, AnswerVerdict::Failed, $now, $before, $plan);
-    expect($calls)->toBe(['before' => 0, 'plan' => 0]);
+    expect($calls)->toBe(['before' => 1, 'plan' => 0]);
 
     wssRecord($learner->id, $other, AnswerVerdict::Passed, $now, $before, $plan); // the first credit of the day: the plan
-    expect($calls)->toBe(['before' => 1, 'plan' => 1]);
+    expect($calls)->toBe(['before' => 2, 'plan' => 1]);
 
-    wssRecord($learner->id, $other, AnswerVerdict::Passed, $now, $before, $plan); // spent: nothing read
-    expect($calls)->toBe(['before' => 1, 'plan' => 1]);
+    wssRecord($learner->id, $other, AnswerVerdict::Passed, $now, $before, $plan); // spent: the card for the check, nothing else
+    expect($calls)->toBe(['before' => 3, 'plan' => 1]);
 });
 
 it('gives the score block of the API only for a visible answer', function (): void {
     $learner = Learner::factory()->create();
     [$lexeme] = wssLexemes(1);
 
-    $outcome = wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, wssAt('2027-02-10 12:00'));
+    $outcome = wssNew($learner->id, $lexeme, wssAt('2027-02-10 12:00'));
 
     expect($outcome->toApi())->toBe([
         'kind' => 'new',
@@ -484,9 +671,9 @@ it('gives the score block of the API only for a visible answer', function (): vo
         'base' => 2,
         'week' => 2,
         'month' => 2,
-        'today' => ['points' => 2, 'cap' => 100, 'category' => 'free', 'new' => [1, 20], 'review' => [0, 20]],
+        'today' => ['points' => 2, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 2, 'cap' => 100], 'new' => [1, 20], 'review' => [0, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]],
         'today_month' => null,
-    ])->and(wssRecord($learner->id, $lexeme, AnswerVerdict::Passed, wssAt('2027-02-10 12:05'))->toApi())->toBe([
+    ])->and(wssNew($learner->id, $lexeme, wssAt('2027-02-10 12:05'))->toApi())->toBe([
         'kind' => null,
         'reason' => 'already_today',
         'base' => 0,

@@ -139,7 +139,7 @@ it('shows the word-points rules read only above the months: mode, start, version
         ->assertSee('с 08.02.2027, правила v2')
         // No row of February yet: the version it would get if it were created now.
         ->assertSee('с 01.02.2027, строки ещё нет — получит правила v2')
-        ->assertSee('новое слово — 2, повтор в срок — 3, длинный повтор (интервал от 7 дн.) — 5; неделя — 5 лучших дней.')
+        ->assertSee('новое слово — 2 (только в закреплении урока), повтор в срок — 3, длинный повтор (интервал от 7 дн.) — 5; неделя — все 7 дней.')
         ->assertSeeInOrder(['Free', '20', '20', '100', 'Pro', '30', '30', '150'])
         ->assertSee('хранится 180 дн.');
 
@@ -252,6 +252,20 @@ it('shows the credits of the day with the lexeme, kind, source, points and who v
         ->assertTableActionVisible('restore', $credits[0])
         ->assertTableActionHidden('void', $credits[0])
         ->assertTableActionVisible('void', $credits[1]);
+});
+
+it('shows a practice credit of the day (no word) in the journal, and the games of the day in the tab', function (): void {
+    $learner = Learner::factory()->create();
+    sapDay($learner, 1);
+    $day = sapScoreDay($learner);
+    $day->forceFill(['week_practice' => 20, 'month_practice' => 20, 'week_practice_sessions' => 1, 'month_practice_sessions' => 1, 'week_points' => $day->week_points + 20, 'month_points' => $day->month_points + 20])->save();
+    $credit = ScoreCredit::query()->create([
+        'learner_id' => $learner->id, 'rating_day' => '2027-02-03', 'lexeme_id' => null, 'word_id' => null, 'source' => ScoreSource::Practice, 'source_id' => 55,
+        'kind' => ScoreKind::Practice, 'week_points' => 20, 'month_points' => 20, 'raw_points' => 20,
+    ]);
+
+    sapJournal($learner)->assertOk()->assertCanSeeTableRecords([$credit])->assertSee(['Игра со словами', 'игра, верных с первой попытки: 20', '#55']);
+    sapTab($learner)->assertOk()->assertSee('20 / 20 (1)');
 });
 
 it('voids one credit (the day is recounted, audited), a repeat subtracts nothing twice, and the restore gives the points back', function (): void {
@@ -457,11 +471,11 @@ it('confirms a v2 month without a tie beyond the reserve by the ordinary action;
 
 it('shows the rating days of a v2 candidate with the monthly count and the way to the journal of each day', function (): void {
     ['month' => $month, 'free' => $free] = sapMonth(free: [1], pro: []);
-    LearnerScoreDay::factory()->on('2027-02-03')->create(['learner_id' => $free[0]->learner_id, 'month_points' => 90, 'month_new' => 3, 'month_review' => 20, 'month_long' => 4, 'raw_points' => 130, 'month_capped_at' => now()]);
+    LearnerScoreDay::factory()->on('2027-02-03')->create(['learner_id' => $free[0]->learner_id, 'month_points' => 90, 'month_new' => 3, 'month_review' => 20, 'month_long' => 4, 'month_practice' => 37, 'raw_points' => 130, 'month_capped_at' => now()]);
 
     livewire(LeagueMonthReview::class, ['month' => $month])
         ->mountAction(TestAction::make('days')->arguments(['learner' => $free[0]->learner_id, 'name' => 'FreeLearner1']))
-        ->assertMountedActionModalSee(['Баллы по дням: FreeLearner1', '03.02.2027', '90', '130', 'Журнал дня', "/admin/learners/{$free[0]->learner_id}/score-days/2027-02-03"]);
+        ->assertMountedActionModalSee(['Баллы по дням: FreeLearner1', '03.02.2027', '90', '37', 'Игры', '130', 'Журнал дня', "/admin/learners/{$free[0]->learner_id}/score-days/2027-02-03"]);
 });
 
 it('keeps the page of a v2 month at a constant number of statements however many candidates there are', function (): void {

@@ -18,6 +18,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SegmentedNav from '@/components/ui/SegmentedNav.vue'
 import { nearestBetterRank, type BoardTableRow } from '@/composables/boardRows'
 import { formatMonthYear } from '@/composables/format'
+import RatingExplain from '@/components/RatingExplain.vue'
 import { useRatingTabs } from '@/composables/ratingTabs'
 import { useBackButton } from '@/composables/useBackButton'
 import { useAuthStore } from '@/stores/auth'
@@ -215,6 +216,7 @@ onMounted(() => {
   <div class="page" data-testid="month-view">
     <PageHeader brand :eyebrow="data?.enabled ? daysLine || undefined : undefined" :title="title" large data-testid="month" />
     <SegmentedNav :items="ratingTabs" :ariaLabel="t('league.rating_title')" scrollable class="mb-3.5" />
+    <RatingExplain period="month" :v2="(data?.rules_version ?? 0) >= 2" :category="data?.category ?? data?.my_category" />
 
     <BoardSkeleton v-if="!data && !message" />
 

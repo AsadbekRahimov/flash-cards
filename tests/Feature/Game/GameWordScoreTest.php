@@ -224,7 +224,9 @@ it('keeps the v1 game points of a run with the points recorded in shadow', funct
     $run->refresh();
 
     $day = LearnerDailyStats::query()->where('learner_id', $learner->id)->sole();
-    expect(ScoreCredit::query()->where('learner_id', $learner->id)->pluck('kind')->unique()->all())->toBe([ScoreKind::New])
+    // The lexemes were never confirmed: the game confirms them silently and pays the due repetition - never a new word (docs/44 §2.2).
+    expect(ScoreCredit::query()->where('learner_id', $learner->id)->pluck('kind')->unique()->all())->toBe([ScoreKind::Long])
+        ->and(LearnerLexeme::query()->where('learner_id', $learner->id)->whereNotNull('confirmed_on')->pluck('confirmed_source')->unique()->all())->toBe(['game'])
         ->and(ScoreCredit::query()->sum('week_points'))->toBe(0)
         ->and($day->game_points)->toBeGreaterThan(0)
         ->and($run->league_points)->toBe($day->game_points)

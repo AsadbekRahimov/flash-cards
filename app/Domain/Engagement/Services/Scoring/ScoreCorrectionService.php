@@ -26,10 +26,13 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The correction of a learner's rating day by an administrator (docs/32 §6.4, S11): credits of the day are voided (or a void is taken
- * back) and the day is RECOUNTED from the credits left - the very rule of the answer ({@see ScoreCount::add()}), in the order of their
- * ids, with the categories and versions stored in the day row. Nothing is ever "set to N points": the contribution of a day is always
- * what its journal gives (60 → 45 is voiding credits worth 15).
+ * The correction of a learner's rating day by an administrator (docs/32 §6.4, S11; the practice - docs/44 §3.5, T5): credits of the day
+ * are voided (or a void is taken back) and the day is RECOUNTED from the credits left - the very rule of the answer and of the finish of a
+ * practice session ({@see ScoreCount::add()}), in the order of their ids, with the categories and versions stored in the day row. A
+ * practice credit replays with its own `raw_points` (the paid sessions of the day are the first three active ones by id - a voided one
+ * frees its slot for the next). Nothing is ever "set to N points": the contribution of a day is always what its journal gives (60 → 45 is
+ * voiding credits worth 15). The `rating_*` columns of a practice session are NOT touched by a correction: the summary of that old game
+ * keeps what it showed at the finish (accepted, docs/44 §3.5).
  *
  * One transaction, locks in the order of the answer and of the close, so no cycle with either:
  *
@@ -142,7 +145,7 @@ final class ScoreCorrectionService
 
         $credits = $this->credits($learnerId, $day);
         foreach ($credits as $credit) {
-            if (! isset($locked[$credit['lexeme_id']])) {
+            if ($credit['lexeme_id'] !== null && ! isset($locked[$credit['lexeme_id']])) {
                 throw new ScoreCorrectionRetry; // an answer credited a new lexeme in between: start over, the lexemes first
             }
         }
@@ -250,12 +253,13 @@ final class ScoreCorrectionService
         return [$ended || $closed || $membership['status'] !== LeagueWeekStatus::Open->value, (int) $membership['league_group_id'], (int) $membership['rules_version']];
     }
 
-    /** @return list<int> the distinct lexemes of the day's credits (voided or not), ascending */
+    /** @return list<int> the distinct lexemes of the day's word credits (voided or not), ascending; a practice credit has none */
     private function creditedLexemes(int $learnerId, string $day): array
     {
         $lexemes = DB::table('score_credits')
             ->where('learner_id', $learnerId)
             ->where('rating_day', StoredDate::of($day))
+            ->whereNotNull('lexeme_id')
             ->orderBy('lexeme_id')
             ->distinct()
             ->pluck('lexeme_id')
@@ -301,7 +305,7 @@ final class ScoreCorrectionService
     /**
      * Every credit of the day (the unique `(learner_id, rating_day, lexeme_id)`), by id.
      *
-     * @return list<array{id: int, lexeme_id: int, kind: ScoreKind, week_points: int, month_points: int, voided: bool, at: string}>
+     * @return list<array{id: int, lexeme_id: int|null, kind: ScoreKind, raw: int|null, week_points: int, month_points: int, voided: bool, at: string}>
      */
     private function credits(int $learnerId, string $day): array
     {
@@ -309,15 +313,16 @@ final class ScoreCorrectionService
             ->where('learner_id', $learnerId)
             ->where('rating_day', StoredDate::of($day))
             ->orderBy('id')
-            ->get(['id', 'lexeme_id', 'kind', 'week_points', 'month_points', 'voided_at', 'created_at']);
+            ->get(['id', 'lexeme_id', 'kind', 'raw_points', 'week_points', 'month_points', 'voided_at', 'created_at']);
 
         $out = [];
         foreach ($rows as $row) {
             $data = get_object_vars($row);
             $out[] = [
                 'id' => (int) $data['id'],
-                'lexeme_id' => (int) $data['lexeme_id'],
+                'lexeme_id' => $data['lexeme_id'] === null ? null : (int) $data['lexeme_id'],
                 'kind' => ScoreKind::from((string) $data['kind']),
+                'raw' => $data['raw_points'] === null ? null : (int) $data['raw_points'],
                 'week_points' => (int) $data['week_points'],
                 'month_points' => (int) $data['month_points'],
                 'voided' => $data['voided_at'] !== null,
@@ -332,7 +337,7 @@ final class ScoreCorrectionService
      * The day recounted from its active credits: the raw facts always; each count on v2 replayed through {@see ScoreCount} unless it is
      * final (the week of a closed group / ended week keeps its stored count and the stored weekly points of its credits).
      *
-     * @param  list<array{id: int, lexeme_id: int, kind: ScoreKind, week_points: int, month_points: int, voided: bool, at: string}>  $active
+     * @param  list<array{id: int, lexeme_id: int|null, kind: ScoreKind, raw: int|null, week_points: int, month_points: int, voided: bool, at: string}>  $active
      * @return array{0: array<string, int|string|null>, 1: array<int, array{0: int, 1: int}>} the day's new columns, credit id => [week, month] points
      */
     private function replay(LearnerScoreDay $row, array $active, bool $weekFrozen): array
@@ -342,8 +347,14 @@ final class ScoreCorrectionService
         $reference = $this->rules->reference($weekVersion, $monthVersion)
             ?? throw new RuntimeException('A rating day is corrected without a configured rules version.');
 
-        $changes = ['raw_points' => 0, 'new_count' => 0, 'review_count' => 0, 'long_count' => 0];
+        $changes = ['raw_points' => 0, 'new_count' => 0, 'review_count' => 0, 'long_count' => 0, 'practice_count' => 0, 'practice_raw' => 0];
         foreach ($active as $credit) {
+            if ($credit['kind'] === ScoreKind::Practice) {
+                $changes['practice_count']++;
+                $changes['practice_raw'] += (int) $credit['raw'];
+
+                continue;
+            }
             $changes['raw_points'] += $reference->pointsFor($credit['kind']);
             $changes['new_count'] += $credit['kind'] === ScoreKind::New ? 1 : 0;
             $changes['review_count'] += $credit['kind'] === ScoreKind::New ? 0 : 1;
@@ -356,7 +367,7 @@ final class ScoreCorrectionService
             'month' => array_map(static fn (array $c): int => $c['month_points'], $active),
         ];
 
-        $replayable = array_map(static fn (array $c): array => ['kind' => $c['kind'], 'at' => $c['at']], $active);
+        $replayable = array_map(static fn (array $c): array => ['kind' => $c['kind'], 'at' => $c['at'], 'raw' => $c['raw']], $active);
         foreach (['week', 'month'] as $prefix) {
             $version = $prefix === 'week' ? $weekVersion : $monthVersion;
             $rules = $version >= 2 ? $this->rules->version($version) : null;
@@ -370,6 +381,8 @@ final class ScoreCorrectionService
             $changes["{$prefix}_review"] = $count->review;
             $changes["{$prefix}_long"] = $count->long;
             $changes["{$prefix}_capped_at"] = $count->cappedAt;
+            $changes["{$prefix}_practice"] = $count->practice;
+            $changes["{$prefix}_practice_sessions"] = $count->practiceSessions;
         }
 
         $points = [];
@@ -389,14 +402,14 @@ final class ScoreCorrectionService
      *   - otherwise m stays (an earlier day set it; a later day is not this correction's business).
      *
      * @param  array<int, array{first_long_on: string|null, long_free_on: string|null, long_pro_on: string|null}>  $locked
-     * @param  list<array{id: int, lexeme_id: int, kind: ScoreKind, week_points: int, month_points: int, voided: bool, at: string}>  $active
+     * @param  list<array{id: int, lexeme_id: int|null, kind: ScoreKind, raw: int|null, week_points: int, month_points: int, voided: bool, at: string}>  $active
      * @param  array<int, array{0: int, 1: int}>  $points
      */
     private function recomputeLongMarks(int $learnerId, string $day, ScoreCategory $monthCategory, array $locked, array $active, array $points): void
     {
         $qualifies = [];
         foreach ($active as $credit) {
-            if ($credit['kind'] !== ScoreKind::Long) {
+            if ($credit['kind'] !== ScoreKind::Long || $credit['lexeme_id'] === null) {
                 continue;
             }
             [$week, $month] = $points[$credit['id']];

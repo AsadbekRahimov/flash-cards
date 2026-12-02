@@ -60,21 +60,23 @@ function pwsDue(Learner $learner, Word $phrase): void
     LearnerLexeme::factory()->create(['learner_id' => $learner->id, 'lexeme_id' => $phrase->lexeme_id, 'confirmed_on' => '2026-11-01']);
 }
 
-it('confirms each new phrase of a lesson once, as a new word', function (): void {
+it('pays nothing for the lesson of the phrases, like for any lesson (docs/44 §2.2): every answer is introductory', function (): void {
     [$course, $lesson] = PhraseKit::import();
     [$learner, $h] = pwsLearner($course);
 
     $opened = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson', 'lesson_id' => $lesson->id])->assertOk()->json();
     $card = $opened['card'];
+    $reasons = [];
     for ($guard = 0; $card !== null && $guard < 100; $guard++) {
-        $card = $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$opened['session_id']}/review", CardAnswers::body($card))->assertOk()->json('card');
+        $answer = $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$opened['session_id']}/review", CardAnswers::body($card))->assertOk();
+        $reasons[] = $answer->json('score.reason');
+        $card = $answer->json('card');
     }
 
-    $credits = ScoreCredit::query()->where('learner_id', $learner->id)->get();
-    expect($credits)->toHaveCount(12)
-        ->and($credits->pluck('kind')->unique()->all())->toBe([ScoreKind::New])
-        ->and($credits->pluck('lexeme_id')->unique())->toHaveCount(12)
-        ->and($credits->sum('week_points'))->toBe(24);
+    expect(array_unique($reasons))->toBe(['introductory'])
+        ->and(count($reasons))->toBeGreaterThanOrEqual(12)
+        ->and(ScoreCredit::query()->where('learner_id', $learner->id)->count())->toBe(0)
+        ->and(LearnerLexeme::query()->where('learner_id', $learner->id)->count())->toBe(0);
 });
 
 it('pays the long repetition of a due phrase once: a replay of the answer is a 409 that credits nothing', function (): void {

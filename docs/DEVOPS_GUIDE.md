@@ -1124,6 +1124,8 @@ The word points ship **off** (`LEAGUES_SCORING_MODE=off`): nothing of them is wr
 5. Close the open week and month by the old rules (they close by themselves at their boundary; v2 starts on a Monday and/or the 1st).
 6. `LEAGUES_SCORING_V2_STARTS_ON=<that Monday / 1st>`, `LEAGUES_SCORING_MODE=live`, `config:cache`. `shadow` is the "record only" fallback for a rollback.
 
+**Rules change of 30.11.2026 (docs/44 §5):** the migration `2026_12_01_200001_add_practice_scoring_columns` ships with the code (`migrate --force`, seconds; the partial unique index of the practice is built `CONCURRENTLY`); `learner_lexemes:backfill` (step 4) is now optional; set `LEARNING_ACCEPT_LEGACY_CHOICE_QUALITY=false` before `live`; the points of the games have their own switch `LEAGUES_SCORING_PRACTICE_ENABLED`. The first week of the new rules starts on the Monday of `LEAGUES_SCORING_V2_STARTS_ON`, the first month on 1 January 2027 (December finishes by v1). Rollback in the middle of a period: `LEAGUES_SCORING_MODE=off` + redeploy for new periods, and `php artisan leagues:set-period-version {week|month} {starts_on} 1 [--dry-run]` for an OPEN period already on v2 (docs/43).
+
 The journal `score_credits` grows ~25 rows per active learner a day: `leagues:prune-score-credits` (§11, nightly) keeps `LEAGUES_SCORING_CREDITS_RETENTION_DAYS` (180) days and never touches a day of the current month or of a month not confirmed yet — a month left in `pending_review` holds the clean-up back, confirm it in `/admin`. Watch the table size (`SELECT pg_size_pretty(pg_total_relation_size('score_credits'))`); after a large first prune a `VACUUM (ANALYZE) score_credits` returns the space to reuse.
 
 ---
@@ -1537,6 +1539,7 @@ All optional; the defaults are the production values (`.env.example` lists them)
 | `LEAGUES_SCORING_MODE` | `off` | Word points v2 (docs/32): `off` / `shadow` (recorded, not shown) / `live`; the order of the switch-on — §14.4 |
 | `LEAGUES_SCORING_V2_STARTS_ON` | empty | First day (Monday and/or the 1st) of the periods counted by rules version 2; empty = not scheduled |
 | `LEAGUES_SCORING_GAME_ENABLED` | `true` | Game answers earn word points too |
+| `LEAGUES_SCORING_PRACTICE_ENABLED` | `true` | The practice sessions earn rating points (docs/44: 1 per first-try element, ≤ 20 a session, 3 paid sessions a day) |
 | `LEAGUES_SCORING_CREDITS_RETENTION_DAYS` | `180` | Days the journal `score_credits` is kept (`leagues:prune-score-credits`, only days of closed months) |
 | `LEAGUES_NOTIFY_TTL_HOURS` | `12` | A result DM that could not be sent within this time after the week was closed is dropped. One deadline for the whole mailing: a batch remainder handed to a new job keeps it |
 | `LEAGUES_NOTIFY_BATCH_SIZE` | `100` | Members per result-DM batch job (`SendLeagueResultsJob`) |

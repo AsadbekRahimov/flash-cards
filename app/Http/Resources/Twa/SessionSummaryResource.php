@@ -66,10 +66,10 @@ final class SessionSummaryResource extends TwaResource
             'goal' => $progress->goal->toArray(),
             'streak' => $progress->streak->toArray(),
             'practice_entry' => $this->resource['practice_entry']?->toArray(),
-            // The review of a lesson (docs/06 §15) writes nothing to the day: it brought no points, whatever the goal did meanwhile.
+            // The review of a lesson (docs/06 §15) writes nothing to the day; its points are the new words it paid (the v2 week only).
             'league_points' => match (true) {
+                $score !== null && $score->weekCounts => $score->weekAdded, // a v2 week: what the weekly count got (docs/32 §8.2; the review of a lesson pays the new word, docs/44)
                 $summary->reviewTotal !== null => 0,
-                $score !== null && $score->weekCounts => $score->weekAdded, // a v2 week: what the weekly count got (docs/32 §8.2)
                 default => LeaguePoints::ofCounts($summary->reviewed, $summary->correct, $summary->newWords, $this->goalMetInSession($summary, $progress)),
             },
             // The round of hard words (docs/06 §14): how many of its set were won; null in every other mode.

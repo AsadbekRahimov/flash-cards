@@ -727,6 +727,10 @@ onBeforeUnmount(() => {
         </p>
         <p v-if="scoreTodayLine" class="t-label-s text-muted" data-testid="score-today-line">{{ scoreTodayLine }}</p>
       </div>
+      <!-- docs/44: a lesson pays nothing; the new words are paid in the review that follows it ("Тренировка"). -->
+      <p v-else-if="isLessonFinish && scoreSession !== null && showTraining" class="t-label-s px-[18px] py-3.5 text-muted" data-testid="score-lesson-hint">
+        {{ t('finished.score.lesson_hint') }}
+      </p>
       <div v-else-if="pointsEarned > 0 && !isLessonFinish" class="flex items-baseline justify-between gap-3 px-[18px] py-3.5">
         <p class="t-body-m-strong">{{ t('league.title') }}</p>
         <p class="shrink-0 t-label-s text-muted" data-testid="points-earned">{{ tn('finished.points_earned', pointsEarned) }}</p>

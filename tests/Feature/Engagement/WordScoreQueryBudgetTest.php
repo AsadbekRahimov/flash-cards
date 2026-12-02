@@ -5,10 +5,12 @@ declare(strict_types=1);
 /*
  * The statement budget of the word points (docs/32 §4 "Бюджет", owner: no extra SQL on the answer). What one answer adds:
  *
- *   off / no lexeme / the first meeting of a new card            0
+ *   off / no lexeme / the first meeting / a card in `new` or `learning` (docs/44 §2.2)   0
  *   the attempt of the day spent already                          1   learner_lexemes FOR UPDATE
- *   closed / early / same_cycle / not_due                         2   + UPDATE learner_lexemes (first attempt ever: SELECT + INSERT)
+ *   closed / early / same_cycle / not_due of a confirmed lexeme    2   + UPDATE learner_lexemes (first attempt ever: SELECT + INSERT)
+ *   a lexeme never confirmed on a card that pays nothing today     1   the lock only (nothing written, the attempt stays open - docs/44 §2.2)
  *   a credit on a day that has its row                            5   + learner_score_days FOR UPDATE, INSERT score_credits, UPDATE day
+ *                                                                     (+1 when the very first credit of a lexeme is a long one: its marks)
  *   the first credit of a rating day (week and month fixed)       7   + periods read, INSERT day instead of nothing (no re-read)
  *   the first credit of a week (the month fixed)                  9   + INSERT period, periods re-read
  *   the first credit of a week and a month                       10
@@ -57,11 +59,17 @@ beforeEach(function (): void {
 });
 
 /** @return list<string> the statements of one recorded answer */
-function wsbRecord(int $learnerId, int $lexemeId, AnswerVerdict $verdict, CarbonImmutable $now, ?CardStateBefore $before = null): array
+function wsbRecord(int $learnerId, int $lexemeId, AnswerVerdict $verdict, CarbonImmutable $now, ?CardStateBefore $before = null, ScoreSource $source = ScoreSource::Training): array
 {
     return DB::transaction(fn (): array => QueryLog::during(fn () => app(AnswerScoreRecorder::class)->record(
-        new ScoredAnswer($learnerId, $lexemeId, 1, ScoreSource::Training, 1, $verdict, $before, Plan::Free, $now),
+        new ScoredAnswer($learnerId, $lexemeId, 1, $source, 1, $verdict, $before, Plan::Free, $now),
     )));
+}
+
+/** The statements of a new word paid by the review of the lesson (docs/44 §2.2). @return list<string> */
+function wsbNew(int $learnerId, int $lexemeId, CarbonImmutable $now): array
+{
+    return wsbRecord($learnerId, $lexemeId, AnswerVerdict::Passed, $now, new CardStateBefore(RepetitionState::Review, 1, $now->subMinutes(10)), ScoreSource::LessonReview);
 }
 
 function wsbAt(string $local): CarbonImmutable
@@ -81,36 +89,49 @@ it('adds exactly the budgeted statements to one answer on every path of the deci
     $due = static fn (CarbonImmutable $now): CardStateBefore => new CardStateBefore(RepetitionState::Review, 3, $now->subDays(3)->subHour());
 
     config()->set('leagues.scoring.mode', 'off');
-    expect(wsbRecord($learner, $lexemes[0], AnswerVerdict::Passed, $monday))->toBe([]);
+    expect(wsbNew($learner, $lexemes[0], $monday))->toBe([]);
     config()->set('leagues.scoring.mode', 'live');
     expect(wsbRecord($learner, $lexemes[0], AnswerVerdict::Introductory, $monday))->toBe([]);
+    // A card still being learnt - the lesson, right or wrong, the game too: nothing, the attempt open (docs/44 §2.2).
+    $learning = new CardStateBefore(RepetitionState::Learning, 0, $monday->subMinutes(3));
+    expect(wsbRecord($learner, $lexemes[0], AnswerVerdict::Passed, $monday, $learning))->toBe([])
+        ->and(wsbRecord($learner, $lexemes[0], AnswerVerdict::Failed, $monday, $learning))->toBe([])
+        ->and(wsbRecord($learner, $lexemes[0], AnswerVerdict::Failed, $monday, $learning, ScoreSource::Game))->toBe([])
+        ->and(wsbRecord($learner, $lexemes[0], AnswerVerdict::Passed, $monday, new CardStateBefore(RepetitionState::New, 0, null)))->toBe([]);
 
     // The first credit of a week AND a month: 2 (lexeme: SELECT miss, INSERT) + day miss + periods read + 2 INSERT + re-read + INSERT day
     // + INSERT credit + UPDATE day.
-    $first = wsbRecord($learner, $lexemes[0], AnswerVerdict::Passed, $monday);
+    $first = wsbNew($learner, $lexemes[0], $monday);
     expect($first)->toHaveCount(10)
         ->and(QueryLog::matching($first, '/insert .*["`]learner_score_periods["`]/'))->toHaveCount(2);
 
     // A credit on a day that has its row: a lexeme met for the first time (SELECT, INSERT) and a known one (SELECT, UPDATE).
-    expect(wsbRecord($learner, $lexemes[1], AnswerVerdict::Passed, $monday->addMinute()))->toHaveCount(5)
+    expect(wsbNew($learner, $lexemes[1], $monday->addMinute()))->toHaveCount(5)
         ->and(wsbRecord($learner, $known($lexemes[2]), AnswerVerdict::Passed, $monday->addMinutes(2), $due($monday)))->toHaveCount(5);
 
-    // Spent already: the lock only. Closed, early: the lock and one write.
+    // Spent already: the lock only. Closed, early (a confirmed lexeme): the lock and one write. A lexeme never confirmed on a card that pays
+    // nothing today (a wrong answer without a card, a card due tomorrow): the lock only - nothing is written (docs/44 §2.2).
     expect(wsbRecord($learner, $lexemes[1], AnswerVerdict::Passed, $monday->addMinutes(3)))->toHaveCount(1)
         ->and(wsbRecord($learner, $known($lexemes[3]), AnswerVerdict::Failed, $monday->addMinutes(4)))->toHaveCount(2)
-        ->and(wsbRecord($learner, $lexemes[4], AnswerVerdict::Failed, $monday->addMinutes(5)))->toHaveCount(2)
+        ->and(wsbRecord($learner, $lexemes[4], AnswerVerdict::Failed, $monday->addMinutes(5)))->toHaveCount(1)
         ->and(wsbRecord($learner, $known($lexemes[5]), AnswerVerdict::Passed, $monday->addMinutes(6), new CardStateBefore(RepetitionState::Review, 9, $monday->subDay())))->toHaveCount(2);
 
+    // A silent confirmation (the first right answer of a lexeme outside the review of its lesson): a card not due - the lock, nothing else
+    // (1); a due one - the ordinary credit (5), a long one met for the first time writes its marks too (6).
+    expect(wsbRecord($learner, $lexemes[9], AnswerVerdict::Passed, $monday->addMinutes(7), new CardStateBefore(RepetitionState::Review, 2, $monday->subDay())))->toHaveCount(1)
+        ->and(wsbRecord($learner, $lexemes[10], AnswerVerdict::Passed, $monday->addMinutes(8), $due($monday)))->toHaveCount(5)
+        ->and(wsbRecord($learner, $lexemes[11], AnswerVerdict::Passed, $monday->addMinutes(9), new CardStateBefore(RepetitionState::Review, 8, $monday->subDays(8)->subHour())))->toHaveCount(6);
+
     // Tuesday: the first credit of a rating day of a fixed week and month - the periods are read, nothing fixed, the day inserted.
-    $tuesday = wsbRecord($learner, $lexemes[6], AnswerVerdict::Passed, wsbAt('2026-11-03 09:00'));
+    $tuesday = wsbNew($learner, $lexemes[6], wsbAt('2026-11-03 09:00'));
     expect($tuesday)->toHaveCount(7)
         ->and(QueryLog::matching($tuesday, '/["`]learner_score_periods["`]/'))->toHaveCount(1);
 
     // The next Monday: a new week inside a fixed month.
-    expect(wsbRecord($learner, $lexemes[7], AnswerVerdict::Passed, wsbAt('2026-11-09 09:00')))->toHaveCount(9);
+    expect(wsbNew($learner, $lexemes[7], wsbAt('2026-11-09 09:00')))->toHaveCount(9);
 
     // The second credit of a day never reads the periods.
-    expect(QueryLog::matching(wsbRecord($learner, $lexemes[8], AnswerVerdict::Passed, wsbAt('2026-11-09 09:05')), '/["`]learner_score_periods["`]/'))->toBe([]);
+    expect(QueryLog::matching(wsbNew($learner, $lexemes[8], wsbAt('2026-11-09 09:05')), '/["`]learner_score_periods["`]/'))->toBe([]);
 });
 
 /**

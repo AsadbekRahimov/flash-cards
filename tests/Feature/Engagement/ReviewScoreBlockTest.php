@@ -50,12 +50,12 @@ function rsbResource(?WordScoreOutcome $score): array
 }
 
 it('gives the score block of a visible outcome as toApi() and null otherwise', function (): void {
-    $week = new ScoreDayCount(ScoreCategory::Free, 2, 12, 100, 3, 20, 2, 20);
+    $week = new ScoreDayCount(ScoreCategory::Free, 2, 12, 100, 3, 20, 2, 20, 0, 0, 3, 20);
     $visible = new WordScoreOutcome(WordScoreReason::Credited, ScoreKind::Long, 5, 5, 5, $week, $week, visible: true);
 
     expect(rsbResource($visible)['score'])->toBe([
         'kind' => 'long', 'reason' => 'credited', 'base' => 5, 'week' => 5, 'month' => 5,
-        'today' => ['points' => 12, 'cap' => 100, 'category' => 'free', 'new' => [3, 20], 'review' => [2, 20]],
+        'today' => ['points' => 12, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 12, 'cap' => 100], 'new' => [3, 20], 'review' => [2, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]],
         'today_month' => null,
     ])
         // off / shadow / live before the start: the outcome is not visible
@@ -110,20 +110,24 @@ it('answers score: null with the word points off and in shadow', function (strin
         ->and(array_column($answers, 'score'))->each->toBeNull();
 })->with(['off', 'shadow']);
 
-it('answers the score block in live: the first meeting is introductory, the first checked answer confirms the word', function (): void {
+it('answers the score block in live: every answer of a lesson is introductory, the due repetition of the next day is credited', function (): void {
     config(['leagues.scoring.mode' => 'live']);
     ['headers' => $h, 'opened' => $opened] = rsbLesson($this);
 
     $answers = rsbPlay($this, $h, $opened);
 
-    $flash = $answers[0];
-    expect($flash['type'])->toBe('flash')
-        ->and($flash['score'])->toBe(['kind' => null, 'reason' => 'introductory', 'base' => 0, 'week' => 0, 'month' => 0, 'today' => null, 'today_month' => null]);
+    // The meeting and the checked steps alike: a card still being learnt pays nothing and closes nothing (docs/44 §2.2).
+    expect($answers[0]['type'])->toBe('flash')
+        ->and(count($answers))->toBeGreaterThan(5)
+        ->and(array_unique(array_column($answers, 'score'), SORT_REGULAR))->toBe([
+            ['kind' => null, 'reason' => 'introductory', 'base' => 0, 'week' => 0, 'month' => 0, 'today' => null, 'today_month' => null],
+        ]);
 
-    $credited = array_values(array_filter($answers, fn (array $a): bool => ($a['score']['reason'] ?? null) === 'credited'));
-    expect($credited)->toHaveCount(5);
-    $first = $credited[0]['score'];
-    expect($first)->toMatchArray(['kind' => 'new', 'base' => 2, 'week' => 2, 'month' => 2, 'today_month' => null])
-        ->and($first['today'])->toBe(['points' => 2, 'cap' => 100, 'category' => 'free', 'new' => [1, 20], 'review' => [0, 20]])
-        ->and($credited[4]['score']['today']['points'])->toBe(10);
+    // The next day the words are due: the first right answer confirms the word silently and pays the repetition, with the day's state.
+    $this->travel(1)->days();
+    $daily = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'daily_review'])->assertOk()->json();
+    $first = $this->withHeaders($h)->postJson("/api/twa/training/sessions/{$daily['session_id']}/review", CardAnswers::body($daily['card']))->assertOk()->json('score');
+
+    expect($first)->toMatchArray(['kind' => 'review', 'reason' => 'credited', 'base' => 3, 'week' => 3, 'month' => 3, 'today_month' => null])
+        ->and($first['today'])->toBe(['points' => 3, 'cap' => 160, 'category' => 'free', 'words' => ['points' => 3, 'cap' => 100], 'new' => [0, 20], 'review' => [1, 20], 'practice' => ['points' => 0, 'max' => 60, 'sessions' => [0, 3]]]);
 });

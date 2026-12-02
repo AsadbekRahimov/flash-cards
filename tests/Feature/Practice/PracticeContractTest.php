@@ -46,7 +46,7 @@ const CONTRACT_PRACTICE_PROGRESS = ['done', 'total'];
 const CONTRACT_PRACTICE_ACTIVE = ['id', 'mode', 'course', 'course_title', 'lesson_id', 'lesson', 'progress' => CONTRACT_PRACTICE_PROGRESS];
 const CONTRACT_PRACTICE_ACTIVE_DETAILS = ['session_id', 'mode', 'course', 'course_title', 'lesson_id', 'lesson', 'progress'];
 const CONTRACT_PRACTICE_MODE_ROW = ['mode', 'state', 'available', 'required', 'reason', 'estimate_seconds'];
-const CONTRACT_PRACTICE_SUMMARY = ['total', 'answered', 'correct_first', 'typos', 'hints', 'mismatches', 'duration_ms', 'finish_reason', 'retry_available'];
+const CONTRACT_PRACTICE_SUMMARY = ['total', 'answered', 'correct_first', 'typos', 'hints', 'mismatches', 'duration_ms', 'finish_reason', 'retry_available', 'rating'];
 const CONTRACT_PRACTICE_MISTAKE = ['element_id', 'kind', 'label', 'your_answer', 'verdict'];
 
 /**

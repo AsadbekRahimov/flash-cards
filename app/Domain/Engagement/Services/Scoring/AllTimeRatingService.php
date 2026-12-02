@@ -103,7 +103,7 @@ final class AllTimeRatingService
 
         return new AllTimeOverview(
             enabled: true,
-            countedSince: $this->rules->version(2)?->startsOn,
+            countedSince: $this->rules->allTimeStart(),
             category: $category,
             myCategory: $myCategory,
             choice: $choice,

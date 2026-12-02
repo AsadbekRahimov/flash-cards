@@ -10,9 +10,16 @@ declare(strict_types=1);
  * the training's as before. Not one statement more than with the points off (the budget: WordScoreQueryBudgetTest).
  */
 
+use App\Domain\Billing\Enums\Plan;
 use App\Domain\Content\DTO\DeckRow;
 use App\Domain\Content\Services\LearnerDeckService;
 use App\Domain\Engagement\Enums\ScoreKind;
+use App\Domain\Engagement\Enums\ScoreSource;
+use App\Domain\Learning\Contracts\AnswerScoreRecorder;
+use App\Domain\Learning\DTO\CardStateBefore;
+use App\Domain\Learning\DTO\ScoredAnswer;
+use App\Domain\Learning\DTO\WordScoreOutcome;
+use App\Domain\Learning\Enums\AnswerVerdict;
 use App\Domain\Learning\Enums\RepetitionState;
 use App\Domain\Twa\Services\JwtService;
 use App\Models\Course;
@@ -127,13 +134,22 @@ it('gives no points for a lesson of the deck and leaves the same spellings of th
     expect(WordRepetition::query()->where('learner_id', $learner->id)->where('state', '<>', RepetitionState::New->value)->count())->toBeGreaterThan(0)
         ->and((int) DB::table('learner_daily_stats')->where('learner_id', $learner->id)->value('reviews_count'))->toBe(count($scores));
 
-    // The same spellings in the course of the platform, the same rating day: every one is still new - confirmed and paid.
-    $course = $this->withHeaders($h)->postJson('/api/twa/training/sessions', ['mode' => 'lesson', 'lesson_id' => $courseLesson])->assertOk()->json();
-    dwsPlay($this, $h, $course);
+    // The same spellings in the course of the platform, the same rating day: the deck did not touch their lexemes - every one is still
+    // new, and the review of the platform lesson (docs/44 §2.2; T4 wires the HTTP path) pays it.
+    $now = CarbonImmutable::now();
+    foreach ($courseWords as $wordId) {
+        $lexeme = (int) DB::table('words')->where('id', $wordId)->value('lexeme_id');
+        $outcome = DB::transaction(fn (): WordScoreOutcome => app(AnswerScoreRecorder::class)->record(new ScoredAnswer(
+            $learner->id, $lexeme, $wordId, ScoreSource::LessonReview, 99, AnswerVerdict::Passed,
+            new CardStateBefore(RepetitionState::Review, 1, $now->subMinutes(10)), Plan::Free, $now,
+        )));
+        expect($outcome->kind)->toBe(ScoreKind::New);
+    }
     $credits = ScoreCredit::query()->where('learner_id', $learner->id)->get();
     expect($credits)->toHaveCount(count($courseWords))
         ->and($credits->pluck('kind')->unique()->all())->toBe([ScoreKind::New])
-        ->and($credits->pluck('word_id')->sort()->values()->all())->toBe($courseWords);
+        ->and($credits->pluck('word_id')->sort()->values()->all())->toBe($courseWords)
+        ->and(dwsScoreRows($learner)['lexemes'])->toBe(count($courseWords));
 });
 
 it('gives no points for a due repetition of a deck word', function (): void {

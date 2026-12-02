@@ -258,11 +258,6 @@ Route::prefix('twa')->group(function (): void {
 
         Route::prefix('practice/sessions/{session}')->whereNumber('session')->group(function (): void {
             Route::get('/', [PracticeSessionController::class, 'show'])->name('twa.practice.sessions.show');
-            Route::middleware('throttle:twa-practice-answer')->group(function (): void {
-                Route::post('/start', [PracticeSessionController::class, 'start'])->name('twa.practice.sessions.start');
-                Route::post('/answer', [PracticeSessionController::class, 'answer'])->name('twa.practice.sessions.answer');
-                Route::post('/replace', [PracticeSessionController::class, 'replace'])->name('twa.practice.sessions.replace');
-            });
         });
 
         // Battle 1 on 1 (docs/16 §7.3-7.4): the reads share `twa-api`; an invitation (a snapshot, rows, a DM to the friend) and the
@@ -347,6 +342,17 @@ Route::prefix('twa')->group(function (): void {
         Route::get('/practice/battles/{battle}/poll', [BattleController::class, 'poll'])
             ->where('battle', '[0-9]{1,18}')
             ->name('twa.practice.battles.poll');
+    });
+
+    // The start, the answers and the replacement of a solo practice session live OUTSIDE `twa-api` (docs/16 §7.5): in the game against the
+    // clock every match, right or wrong, is a request (2-3 a second at best), and inside `twa-api` the 60 a minute would end the game at ~50
+    // pairs. The bucket of their own (`twa-practice-answer`) is a limit still, so that a script runs into it, not into the database.
+    Route::middleware([TwaAuth::class, SetTwaLocale::class, 'throttle:twa-practice-answer'])->group(function (): void {
+        Route::prefix('practice/sessions/{session}')->whereNumber('session')->group(function (): void {
+            Route::post('/start', [PracticeSessionController::class, 'start'])->name('twa.practice.sessions.start');
+            Route::post('/answer', [PracticeSessionController::class, 'answer'])->name('twa.practice.sessions.answer');
+            Route::post('/replace', [PracticeSessionController::class, 'replace'])->name('twa.practice.sessions.replace');
+        });
     });
 
     // The audio of a practice session and of a battle lives OUTSIDE `twa-api` (docs/16 §7.5): five clips are loaded at once when a

@@ -39,7 +39,8 @@ use Illuminate\Container\Attributes\Scoped;
  *
  * ROUNDS: `rounds` rounds of exactly `per_round` words. Each cycle lays all fit words out under its own seed (`{seed}:cycle:{k}`,
  * the first cycle under the seed itself) with {@see PairsPacker} - no two words that clash in a round - and the cycles go on, over
- * the same words, until the rounds are all there. So with few words a word comes back in later rounds, never twice in one round.
+ * the same words, until the rounds are all there. There are far more rounds than a minute can use (30 x 4 = 120 pairs, half a second
+ * a pair): the game ends with the clock, not with the last round. So with few words a word comes back in later rounds, never twice in one round.
  *
  * @phpstan-import-type Candidate from PairsMode
  */
@@ -83,8 +84,8 @@ final class PairsTimedMode implements PracticeModeHandler
             $candidates = array_map(static fn (int $member): array => $plan['words'][$member], $members);
             $element = PairsMode::roundElement($candidates, $plan['seeds'][$index], $index + 1, $total, false, $taken);
 
-            // Ten rounds of words at the limits of their columns (100 and 500 characters) would not fit a snapshot: the game is then
-            // shorter - never one that cannot be opened. Ordinary words (a few KB for all ten rounds) never come near this.
+            // Thirty rounds of words at the limits of their columns (100 and 500 characters) would not fit a snapshot: the game is then
+            // shorter - never one that cannot be opened. Ordinary words (~19 KB for all thirty rounds) stay under the budget.
             $bytes += strlen((string) json_encode($element->toArray(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             if ($elements !== [] && $bytes > self::BUDGET_BYTES) {
                 break;

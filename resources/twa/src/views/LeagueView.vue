@@ -14,6 +14,7 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 import SegmentedNav from '@/components/ui/SegmentedNav.vue'
 import { formatDate } from '@/composables/format'
 import { tierLabelKey, weekBestDays } from '@/composables/leagueTiers'
+import RatingExplain from '@/components/RatingExplain.vue'
 import { useRatingTabs } from '@/composables/ratingTabs'
 import { useBackButton } from '@/composables/useBackButton'
 import { useAuthStore } from '@/stores/auth'
@@ -293,6 +294,7 @@ onMounted(() => {
   <div class="page" data-testid="league-view">
     <PageHeader brand :title="t('league.weekly_title')" :subtitle="!membership && data?.enabled && !data.opted_out ? eyebrow || undefined : undefined" large />
     <SegmentedNav :items="ratingTabs" :ariaLabel="t('league.rating_title')" scrollable class="mb-3.5" />
+    <RatingExplain period="week" :v2="(data?.rules_version ?? 0) >= 2" />
 
     <div v-if="!data && !message" role="status" aria-busy="true" data-testid="spinner">
       <span class="sr-only">{{ t('common.loading') }}</span>
@@ -434,7 +436,7 @@ onMounted(() => {
             <template v-if="v2">
               <p data-testid="rules-groups">{{ t('league.rules_v2', { capacity: data.rules.capacity, promote: data.rules.promote, demote: data.rules.demote }) }}</p>
               <p data-testid="rules-points">{{ rulesPoints }}</p>
-              <p data-testid="rules-best-days">{{ t('league.rules_v2.best_days', { days: bestDays }) }}</p>
+              <p data-testid="rules-best-days">{{ bestDays >= 7 ? t('league.rules_v2.best_days_all') : t('league.rules_v2.best_days', { days: bestDays }) }}</p>
             </template>
             <p v-else>{{ t('league.rules', { capacity: data.rules.capacity, promote: data.rules.promote, demote: data.rules.demote }) }}</p>
           </div>
