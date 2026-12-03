@@ -134,11 +134,11 @@ it('parses BACKUP_DISKS: trimmed, without empty entries, local by default', func
     'off-site only' => ['backups', ['backups']],
 ]);
 
-it('schedules the database backup hourly at minute 20, isolated and without overlap', function (): void {
+it('schedules the database backup every 6 hours at minute 20, isolated and without overlap', function (): void {
     $event = scheduledBackupEvent('backup:run');
 
     expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe('20 * * * *')
+        ->and($event->expression)->toBe('20 */6 * * *')
         ->and($event->command)->toContain('--only-db')->toContain('--isolated')
         ->and($event->withoutOverlapping)->toBeTrue()
         ->and($event->expiresAt)->toBe(55);
