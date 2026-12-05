@@ -278,12 +278,12 @@ Schedule::command('achievements:prune-cards')
     ->weeklyOn(1, '04:50')
     ->withoutOverlapping(30);
 
-// DB backups via spatie/laravel-backup: hourly, database only (RPO <= 1 h; the code is in the image and nothing in storage
+// DB backups via spatie/laravel-backup: every 6 hours, database only (RPO <= 6 h; the code is in the image and nothing in storage
 // needs a backup: audio is regenerable TTS). --isolated so a deploy's pre-migration backup and the schedule never run
 // together (the lock lives in the default cache store). :20, away from the top-of-hour peak; the lock is shorter than the
 // interval, so a killed run cannot block the next ones for a day.
 Schedule::command('backup:run', ['--only-db', '--isolated'])
-    ->hourlyAt(20)
+    ->cron('20 */6 * * *')
     ->withoutOverlapping(55);
 Schedule::command('backup:clean')
     ->dailyAt('01:00')
