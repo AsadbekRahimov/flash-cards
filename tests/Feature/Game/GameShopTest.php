@@ -232,6 +232,72 @@ it('sells a cosmetic once: the second purchase is item_already_owned and costs n
     shopInvariant($learner);
 });
 
+it('answers a parallel repeat of a purchase with the wallet its first try made, not with item_already_owned caused by that purchase', function (): void {
+    $this->seed(GameItemSeeder::class);
+    $learner = shopLearner(200);
+    $request = (string) Str::uuid();
+    $ledgerKey = "shop:{$learner->id}:{$request}";
+
+    // The race, honestly: the first try commits right after the repeat's own read of the ledger found nothing (the listener runs once
+    // that SELECT is done - its answer, null, is already in the hands of the repeat) and before the repeat looks into the inventory.
+    $fired = false;
+    $first = null;
+    DB::listen(function ($query) use (&$fired, &$first, $learner, $request): void {
+        if ($fired || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'game_coin_ledger') || ! str_contains($query->sql, 'idempotency_key')) {
+            return;
+        }
+        $fired = true;
+        $first = shopBuy($learner, 'camel_bactrian', $request)->assertOk()->json();
+    });
+
+    $repeat = shopBuy($learner, 'camel_bactrian', $request)->assertOk()->json();
+
+    expect($fired)->toBeTrue()
+        ->and($repeat)->toBe($first)
+        ->and($repeat['balance'])->toBe(50)
+        ->and(GameCoinLedgerEntry::query()->where('idempotency_key', $ledgerKey)->count())->toBe(1)
+        ->and(GameCoinLedgerEntry::query()->where('kind', LedgerKind::ItemPurchase->value)->count())->toBe(1)
+        ->and(GameInventoryItem::query()->where('learner_id', $learner->id)->count())->toBe(1)
+        ->and(GameWallet::query()->where('learner_id', $learner->id)->value('balance'))->toBe(50)
+        ->and(shopEvents('game.item_bought'))->toHaveCount(1);
+    shopInvariant($learner);
+});
+
+it('keeps item_already_owned for a NEW request id on an owned cosmetic, even when the learner has other purchases', function (): void {
+    $this->seed(GameItemSeeder::class);
+    $learner = shopLearner(400);
+    shopBuy($learner, 'camel_bactrian', (string) Str::uuid())->assertOk();
+    shopBuy($learner, 'booster_hint', (string) Str::uuid())->assertOk();
+
+    shopBuy($learner, 'camel_bactrian', (string) Str::uuid())->assertStatus(409)->assertJsonPath('error.code', 'item_already_owned');
+
+    expect(GameInventoryItem::query()->where('learner_id', $learner->id)->count())->toBe(2);
+    shopInvariant($learner);
+});
+
+it('does not change a booster purchase repeated in parallel: still one payment, one unit', function (): void {
+    $this->seed(GameItemSeeder::class);
+    $learner = shopLearner(100);
+    $request = (string) Str::uuid();
+
+    $fired = false;
+    $first = null;
+    DB::listen(function ($query) use (&$fired, &$first, $learner, $request): void {
+        if ($fired || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'game_coin_ledger') || ! str_contains($query->sql, 'idempotency_key')) {
+            return;
+        }
+        $fired = true;
+        $first = shopBuy($learner, 'booster_hint', $request)->assertOk()->json();
+    });
+
+    $repeat = shopBuy($learner, 'booster_hint', $request)->assertOk()->json();
+
+    expect($fired)->toBeTrue()->and($repeat)->toBe($first)
+        ->and(GameInventoryItem::query()->where('learner_id', $learner->id)->value('qty'))->toBe(1)
+        ->and(GameWallet::query()->where('learner_id', $learner->id)->value('balance'))->toBe(85);
+    shopInvariant($learner);
+});
+
 it('lets a booster pile up: qty + 1 per purchase', function (): void {
     $this->seed(GameItemSeeder::class);
     $learner = shopLearner(100);

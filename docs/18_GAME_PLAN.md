@@ -888,7 +888,7 @@ return [
 | `GET /game/runs/{id}/audio/{element}` | поток `audio/mpeg`, `no-store` | по id элемента снимка; элементы дальше текущего — 404 |
 | `GET /game/wallet` | `GameWalletResource` | `{balance, earned_total, spent_total, tickets {balance, max}, ledger[20] {amount, kind, created_at, title}}` |
 | `GET /game/shop` | `GameShopResource` | `{items[] {key, kind, slot, effect, price, availability, owned, qty, equipped, locked_reason: pro \| achievement \| null, title, description, asset}, balance}` |
-| `POST /game/shop/{key}/buy` | `GameWalletResource` | `{request_id}` → проводка `shop:{learner}:{request_id}` |
+| `POST /game/shop/{key}/buy` | `GameWalletResource` | `{request_id}` → проводка `shop:{learner}:{request_id}`; отказ «уже куплено» перепроверяет ledger по `request_id` — параллельный повтор получает кошелёк, а не 409 |
 | `GET /game/profile` · `POST /game/profile/equip` | `GameProfileResource` | `{equipped {slot: {key, asset}}, stops_cleared, cities_cleared, coins, tickets}`; equip `{slot, item_key \| null}` |
 | `GET /game/class` · `GET /game/class/{id}` | `ClassCaravanResource` | караваны моих групп: `{id, group_title, status, starts_at, ends_at, stars_total, target_stars, runs_total, boss {unlocked, defeated, my_attempt: won \| lost \| null}, members[] {name, stars, runs, is_me}, my {stars, runs}}` |
 | `GET /me` | `MeResource` | новый блок `game: {available, limits, pro_promise, coins, tickets}` (всегда присутствует; `MePayloadBuilder += GameAccess::describe`; `pro_promise` — `ProPromises::game` / enum `ProGamePromise`; до G2.8 `limits = null`) |
