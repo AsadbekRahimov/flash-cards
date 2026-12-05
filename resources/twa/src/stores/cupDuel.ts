@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api } from '@/api'
-import { BACKGROUND } from '@/api/background'
+import { BACKGROUND_POLL } from '@/api/background'
 import { duelFailure, expectedRated, localDuelFailure, type DuelFailure, type DuelRatedExpectation } from '@/composables/cupDuelInfo'
 import { t } from '@/i18n'
 import { useBillingStore } from '@/stores/billing'
@@ -174,7 +174,7 @@ export const useCupDuelStore = defineStore('cupDuel', {
       const generation = this.generation
       try {
         // A beat of the poll is a background read: the duel stays on screen, a lost beat only slows the poll down.
-        const duel = await api.cups.duels.show(cupId, duelId, BACKGROUND)
+        const duel = await api.cups.duels.show(cupId, duelId, BACKGROUND_POLL)
         if (generation !== this.generation || this.acting !== null) return
         this.duel = duel
       } catch (err) {

@@ -34,13 +34,13 @@ describe('api.gameRuns', () => {
 
     await api.gameRuns.answer(9, body)
 
-    expect(http.post).toHaveBeenCalledWith('/game/runs/9/answer', body, { timeoutMs: 10_000 })
+    expect(http.post).toHaveBeenCalledWith('/game/runs/9/answer', body, { timeoutMs: 10_000, retry: true })
     expect(http.post.mock.calls[0]?.[1]).not.toBe(body)
   })
 
   it('hint posts the request id and the element', async () => {
     await api.gameRuns.hint(9, { request_id: 'r2', element_id: 'e1' })
-    expect(http.post).toHaveBeenCalledWith('/game/runs/9/hint', { request_id: 'r2', element_id: 'e1' }, { timeoutMs: 10_000 })
+    expect(http.post).toHaveBeenCalledWith('/game/runs/9/hint', { request_id: 'r2', element_id: 'e1' }, { timeoutMs: 10_000, retry: true })
   })
 
   it('abandon confirms', async () => {

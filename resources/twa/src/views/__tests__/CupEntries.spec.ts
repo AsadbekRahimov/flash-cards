@@ -29,7 +29,10 @@ vi.mock('@/api', () => ({
     cups: { list: vi.fn() },
   },
 }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ ensure: vi.fn().mockResolvedValue(undefined), learner: { id: 1, first_name: 'Aziza' } }) }))
+const authState = vi.hoisted(() => ({ cupEnabled: null as boolean | null }))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ ensure: vi.fn().mockResolvedValue(undefined), learner: { id: 1, first_name: 'Aziza' }, cupEnabled: authState.cupEnabled }),
+}))
 vi.mock('@/composables/useBackButton', () => ({ useBackButton: vi.fn() }))
 
 const today = (): TodayResponse => ({
@@ -79,6 +82,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   resetCupsInFlight()
   vi.clearAllMocks()
+  authState.cupEnabled = null
   setLocale('ru')
   vi.mocked(api.today.get).mockResolvedValue(today())
   vi.mocked(api.assignments.list).mockResolvedValue({ assignments: [] })
@@ -302,6 +306,17 @@ describe('CupsView: my cups', () => {
     const { wrapper } = await mountView(CupsView)
 
     expect(wrapper.find('[data-testid=off]').exists()).toBe(true)
+  })
+
+  it('the cup switched off by /auth (features.cup: false): the same "not available" screen, and nothing is asked', async () => {
+    authState.cupEnabled = false
+    const { wrapper } = await mountView(CupsView)
+
+    expect(api.cups.list).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid=off]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid=empty]').exists()).toBe(false)
+    expect(useCupsStore().running).toBeNull()
+    expect(useCupsStore().hasAny).toBe(false)
   })
 
   it('no connection: "Retry"', async () => {

@@ -120,6 +120,25 @@ final class CupDuelService
             return new CupDuelOutcome($repeat, false);
         }
 
+        try {
+            return $this->challengeNew($by, $cup, $me, $targetParticipantId, $public, $mode, $requestId, $now, $kind);
+        } catch (CupException|PracticeException $refusal) {
+            // A parallel repeat (the first try is still on its way - e.g. waiting for Telegram - and the client sent the same request
+            // again): the first one may have made the duel since the check above, and the refusal is then caused by that very duel
+            // (`cup_duel_already_open`, `cup_duel_limit`, ...). The learner gets his duel, not a refusal of his own request.
+            $repeat = $this->byRequest($me->id, $requestId);
+            if ($repeat !== null) {
+                return new CupDuelOutcome($repeat, false);
+            }
+
+            throw $refusal;
+        }
+    }
+
+    /** The body of {@see challenge()} after the repeat check of the request: every refusal of it is thrown. */
+    private function challengeNew(Learner $by, Cup $cup, CupParticipant $me, ?int $targetParticipantId, bool $public, PracticeMode $mode, string $requestId, CarbonImmutable $now, ?CupDuelKind $kind): CupDuelOutcome
+    {
+        $group = $cup->telegramGroup;
         $this->assertDuelsOn();
         $this->assertRunning($cup);
         $this->assertNotPaused($group);

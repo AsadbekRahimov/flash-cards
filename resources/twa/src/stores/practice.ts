@@ -23,6 +23,7 @@ import type {
   PracticeVerdict,
   Progress,
 } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 /** idle → starting (the session is being read) → ready ⇄ submitting → verdict → ready … → finished; closed (410) and error end it early. */
 export type PracticeStatus =
@@ -162,9 +163,6 @@ interface PracticeState {
   /** The last wrong match of a timed game: `seq` grows with each one so that "−2 s" shows again; `ms` is what it cost. */
   penalty: { seq: number; ms: number }
 }
-
-/** Telemetry only (docs/16 §2.6): an hour in front of an element says nothing more than ten minutes. */
-const MAX_TIME_SPENT_MS = 600_000
 
 /** After the local zero of a timed game: how often the session is read until the server has closed it (it takes answers 1.5 s past the deadline). */
 const EXPIRE_TRIES = 5
@@ -594,12 +592,9 @@ export const usePracticeStore = defineStore('practice', {
       this.status = 'submitting'
       this.actionError = ''
       try {
-        const res = await api.practice.answer(session.id, {
-          request_id: requestId,
-          element_id: element.id,
-          time_spent_ms: timeSpent,
-          answer: sent,
-        })
+        const body = { request_id: requestId, element_id: element.id, time_spent_ms: timeSpent, answer: sent }
+        // A timed game has the server's deadline: the pause and the second try of the quiet repeat would eat it, so the answer goes once.
+        const res = session.timed != null ? await api.practice.answer(session.id, body, { retry: false }) : await api.practice.answer(session.id, body)
         if (generation !== this.generation) return
         this.clearPending(pair)
         // The game was closed (the summary is on screen) while this answer was on its way: the older reply does not bring it back.

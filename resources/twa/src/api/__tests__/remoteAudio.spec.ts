@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError, createApiClient } from '../client'
-import { PROBE_GRACE_MS, probeRemoteAudio, REMOTE_AUDIO_FAILED, RemoteAudio, RemoteAudioError, remoteAudioUrl } from '../remoteAudio'
+import { PROBE_GRACE_MS, probeRemoteAudio, probeRemoteAudioOnce, REMOTE_AUDIO_FAILED, REMOTE_PROBE_RETRY_MS, RemoteAudio, RemoteAudioError, remoteAudioUrl } from '../remoteAudio'
 
 /*
  * docs/26 §9.9: a word on R2 is answered `200 {"url"}` by the audio endpoints. The address is loaded by an <audio> element only -
@@ -172,10 +172,14 @@ describe('api client — a clip answered with the address of R2', () => {
     const result = client().getBlob(PATH).catch((e: unknown) => e)
     await vi.waitFor(() => expect(FakeMedia.instances).toHaveLength(1))
     last().emit('error')
+    // The load is tried once more after a second, quietly (`probeRemoteAudioOnce`); the request for the address is not made again.
+    await vi.waitFor(() => expect(FakeMedia.instances).toHaveLength(2), { timeout: 3000 })
+    last().emit('error')
 
     const err = await result
     expect(err).toBeInstanceOf(ApiClientError)
     expect(err).toMatchObject({ kind: 'network', status: 0, code: REMOTE_AUDIO_FAILED })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -201,5 +205,52 @@ describe('api client — a clip answered with the address of R2', () => {
 
     expect(await result).toMatchObject({ kind: 'network' })
     expect(last().src).toBe('')
+  })
+})
+
+describe('probeRemoteAudioOnce - the quiet second try', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    FakeMedia.instances = []
+    vi.stubGlobal('Audio', FakeMedia)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('tries again after the pause when the first load fails, and succeeds if the second does', async () => {
+    const result = probeRemoteAudioOnce(R2)
+    FakeMedia.instances[0]!.error = { code: 4 }
+    FakeMedia.instances[0]!.emit('error')
+    await vi.advanceTimersByTimeAsync(REMOTE_PROBE_RETRY_MS - 1)
+    expect(FakeMedia.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(FakeMedia.instances).toHaveLength(2)
+    FakeMedia.instances[1]!.emit('canplaythrough')
+
+    await expect(result).resolves.toBeUndefined()
+  })
+
+  it('fails with the error only when the second load fails too', async () => {
+    const result = probeRemoteAudioOnce(R2).catch((e: unknown) => e)
+    FakeMedia.instances[0]!.emit('error')
+    await vi.advanceTimersByTimeAsync(REMOTE_PROBE_RETRY_MS)
+    FakeMedia.instances[1]!.emit('error')
+
+    expect(await result).toBeInstanceOf(RemoteAudioError)
+    expect(FakeMedia.instances).toHaveLength(2)
+  })
+
+  it('an abort during the pause ends it and does not try again', async () => {
+    const controller = new AbortController()
+    const result = probeRemoteAudioOnce(R2, controller.signal).catch((e: unknown) => e)
+    FakeMedia.instances[0]!.emit('error')
+    await vi.advanceTimersByTimeAsync(100)
+    controller.abort()
+
+    expect(await result).toMatchObject({ name: 'AbortError' })
+    await vi.advanceTimersByTimeAsync(REMOTE_PROBE_RETRY_MS * 2)
+    expect(FakeMedia.instances).toHaveLength(1)
   })
 })

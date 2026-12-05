@@ -154,17 +154,15 @@ final class ShopService
 
         // A repeat of the request is the same answer, whatever the item has become since (and a request id of another item is a bug).
         $ledgerKey = "shop:{$learner->id}:{$requestId}";
-        $prior = GameCoinLedgerEntry::query()->where('idempotency_key', $ledgerKey)->first();
-        if ($prior !== null) {
-            if ($prior->ref_type !== 'game_item' || $prior->ref_id !== $item->id) {
-                throw GameException::requestIdReused();
-            }
-
-            return new WalletEntry($prior->balance_after, false);
+        $repeat = $this->repeatOf($ledgerKey, $item);
+        if ($repeat !== null) {
+            return $repeat;
         }
 
         if ($item->kind === ItemKind::Cosmetic && GameInventoryItem::query()->where('learner_id', $learner->id)->where('item_id', $item->id)->exists()) {
-            throw GameException::itemAlreadyOwned();
+            // The cosmetic may be the one this very request bought a moment ago (a parallel repeat read the ledger before that commit):
+            // then it is a repeat and answers the wallet, not a refusal. A request id of the learner's own, never seen, is the real refusal.
+            return $this->repeatOf($ledgerKey, $item) ?? throw GameException::itemAlreadyOwned();
         }
         $this->assertForSale($learner, $item);
 
@@ -182,6 +180,24 @@ final class ShopService
 
             return $entry;
         });
+    }
+
+    /**
+     * The answer of an earlier try of this request (the wallet after it), or null when the ledger has none.
+     *
+     * @throws GameException request_id_reused
+     */
+    private function repeatOf(string $ledgerKey, GameItem $item): ?WalletEntry
+    {
+        $prior = GameCoinLedgerEntry::query()->where('idempotency_key', $ledgerKey)->first();
+        if ($prior === null) {
+            return null;
+        }
+        if ($prior->ref_type !== 'game_item' || $prior->ref_id !== $item->id) {
+            throw GameException::requestIdReused();
+        }
+
+        return new WalletEntry($prior->balance_after, false);
     }
 
     /**

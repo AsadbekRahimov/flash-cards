@@ -1,6 +1,6 @@
 import { ofetch, type FetchError } from 'ofetch'
 import { getLocale } from '@/i18n'
-import { probeRemoteAudio, REMOTE_AUDIO_FAILED, RemoteAudio, RemoteAudioError, remoteAudioUrl, type ClipBody } from './remoteAudio'
+import { probeRemoteAudioOnce, REMOTE_AUDIO_FAILED, RemoteAudio, RemoteAudioError, remoteAudioUrl, type ClipBody } from './remoteAudio'
 
 /**
  * Categorizes failures from the TWA API so views can render different
@@ -75,7 +75,18 @@ export interface RequestOptions {
    * (`onNetworkSignal`) - only that it `reached` the server, which is just as true of it. The caller keeps swallowing its failure.
    */
   background?: boolean
+  /**
+   * The one quiet repeat of a request that was lost to the network (a `network` error, the `timeout` too) or answered 502 / 503 / 504 by a
+   * proxy (no code of ours in the body; our own 503, `practice_audio_unavailable`, is the server's word and is not repeated). It covers
+   * a short hiccup (a mobile network drops a reply, the proxy blinks for a second), not a whole deploy. Rules: docs/04 A.6. Default: a GET repeats, anything else does not. `true` on a write says
+   * the server counts it once per `request_id` (a repeat is safe); `false` on a GET: it has a rhythm of its own (a poll). The pause
+   * is `RETRY_DELAY_MS`, the `timeoutMs` limit is every attempt's own, and the screen hears of `failed` only if the repeat failed too.
+   */
+  retry?: boolean
 }
+
+/** The pause before the quiet repeat (`RequestOptions.retry`): the length of a short hiccup of the proxy, not of a deploy. */
+export const RETRY_DELAY_MS = 1_500
 
 /** The code of the `network` error of a request the caller dropped (`RequestOptions.signal`). */
 export const REQUEST_ABORTED = 'aborted'
@@ -138,6 +149,8 @@ export function createApiClient(opts: ClientOptions) {
       query?: Record<string, unknown>
       withAuth?: boolean
       _retry?: boolean
+      /** The quiet repeat (`RequestOptions.retry`) has been made already: not a second one. Not the `_retry` of the 401. */
+      _again?: boolean
     } & RequestOptions = {},
   ): Promise<T> {
     const withAuth = init.withAuth ?? true
@@ -183,6 +196,11 @@ export function createApiClient(opts: ClientOptions) {
       // Dropped by the caller: not a word about the connection, nothing to refresh.
       if (callerSignal?.aborted && !timedOut) throw aborted(err)
       const apiErr = timedOut ? new ApiClientError('network', 0, 'timeout', 'The request timed out', err) : mapError(err)
+      // The quiet repeat: nothing is said about the connection yet, the screen hears of it only if this one fails too.
+      if (init._again !== true && isRepeatable(apiErr, method, init.retry)) {
+        if (!(await pause(RETRY_DELAY_MS, callerSignal))) throw aborted(err)
+        return request<T>(path, { ...init, _again: true })
+      }
       if (apiErr.kind !== 'network') signal('reached', method)
       else if (init.background !== true) signal('failed', method)
       if (apiErr.kind === 'unauthorized' && withAuth && !init._retry) {
@@ -223,11 +241,12 @@ export function createApiClient(opts: ClientOptions) {
    * cannot load from there is a `network` error with the code `remote_audio_failed`. A JSON 200 without a usable address is a
    * `server` error `bad_audio_location`.
    *
-   * The request is stopped after `BLOB_TIMEOUT_MS`, or when the caller's `signal` fires (the screen was left, a newer
+   * The request is stopped after `BLOB_TIMEOUT_MS` - ONE budget for both of its tries (a request lost early is repeated once after
+   * `RETRY_DELAY_MS` with what is left of it; none left, no repeat) - or when the caller's `signal` fires (the screen was left, a newer
    * clip is wanted): both end as a `network` error - the headers and the body alike are under the same limit - and the
    * caller, which knows it dropped the load, ignores it.
    */
-  async function requestBlob(path: string, signal?: AbortSignal, retried = false): Promise<ClipBody> {
+  async function requestBlob(path: string, signal?: AbortSignal, retried = false, again = false, until: number = Date.now() + BLOB_TIMEOUT_MS): Promise<ClipBody> {
     const url = baseURL + localPath(path)
     const headers: Record<string, string> = { Accept: 'audio/mpeg, application/json;q=0.5', 'Accept-Language': getLocale() }
     const sentToken = opts.getToken()
@@ -235,7 +254,8 @@ export function createApiClient(opts: ClientOptions) {
 
     const controller = new AbortController()
     const stop = (): void => controller.abort()
-    const timer = setTimeout(stop, BLOB_TIMEOUT_MS)
+    // One budget for both tries of the request: the second gets what is left of it (`until`), so the clip fails after `BLOB_TIMEOUT_MS`, not after two.
+    const timer = setTimeout(stop, Math.max(0, until - Date.now()))
     signal?.addEventListener('abort', stop, { once: true })
 
     let apiErr: ApiClientError | undefined
@@ -262,7 +282,12 @@ export function createApiClient(opts: ClientOptions) {
     apiErr ??= new ApiClientError('unknown', 0, 'unknown', 'Request failed')
     if (apiErr.kind === 'unauthorized' && !retried) {
       const fresh = await freshToken(sentToken)
-      if (fresh) return requestBlob(path, signal, true)
+      if (fresh) return requestBlob(path, signal, true, again) // a refreshed token starts a budget of its own
+    }
+    // The quiet repeat of the request for the clip (not of the load into the `<audio>`: that has its own, in `loadRemote`).
+    if (!again && signal?.aborted !== true && isRepeatable(apiErr, 'GET', undefined)) {
+      // Nothing left of the budget after the pause: there is no second try, the error goes now.
+      if (until - Date.now() > RETRY_DELAY_MS && (await pause(RETRY_DELAY_MS, signal))) return requestBlob(path, signal, retried, true, until)
     }
     throw apiErr
   }
@@ -270,7 +295,7 @@ export function createApiClient(opts: ClientOptions) {
   /** The clip of a word on R2 is loaded by an `<audio>`, without the token and without `fetch` (docs/26 §9.9). */
   async function loadRemote(url: string, signal?: AbortSignal): Promise<RemoteAudio> {
     try {
-      await probeRemoteAudio(url, signal)
+      await probeRemoteAudioOnce(url, signal)
     } catch (err) {
       if (err instanceof RemoteAudioError) throw new ApiClientError('network', 0, REMOTE_AUDIO_FAILED, err.message, err)
       throw new ApiClientError('network', 0, 'network', (err as Error)?.message ?? 'Request failed', err)
@@ -316,13 +341,44 @@ export function createApiClient(opts: ClientOptions) {
       request<T>(path, { method: 'POST', body, withAuth: false }),
     /**
      * Authenticated GET of a file (audio): the body as a `Blob`, or a {@link RemoteAudio} for a word on R2 (docs/26 §9.9).
-     * `path` may carry the `/api/twa` prefix, as `audio_url` does. Gives up after `BLOB_TIMEOUT_MS`, or when `signal` fires:
-     * a `network` error either way.
+     * `path` may carry the `/api/twa` prefix, as `audio_url` does. Gives up after `BLOB_TIMEOUT_MS` in all (the quiet repeat shares that budget), or
+     * when `signal` fires: a `network` error either way. A clip on R2 that the `<audio>` cannot load is tried once more after
+     * `REMOTE_PROBE_RETRY_MS` (the probe has its own time, on top).
      */
     getBlob: (path: string, signal?: AbortSignal) => requestBlob(path, signal),
     /** Fire-and-forget POST that survives the closing of the page (`keepalive`); no token refresh, no retry. */
     postKeepalive: (path: string, body: Record<string, unknown>) => postKeepalive(path, body),
   }
+}
+
+/** Waits `ms`; false when `signal` fired meanwhile (or before): whoever dropped the request does not want its repeat. */
+function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false)
+  return new Promise<boolean>((resolve) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      resolve(false)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve(true)
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** Errors whose body is the envelope of OUR API (an `error.code`): the server's own word, as opposed to a page of a proxy. */
+const enveloped = new WeakSet<ApiClientError>()
+
+/**
+ * Is the request worth the one quiet repeat (`RequestOptions.retry`)? A lost connection or a timeout, and a 502 / 503 / 504 that is not
+ * ours: nginx and Cloudflare answer without our `error.code`, the application always has one (so `practice_audio_unavailable`, 503, is
+ * not repeated). Not 500, not 429, not any 4xx; a request the caller dropped never gets here.
+ */
+function isRepeatable(err: ApiClientError, method: NetworkSignal['method'], retry: boolean | undefined): boolean {
+  if (retry === false || (method !== 'GET' && retry !== true)) return false
+  if (err.kind === 'network') return err.code !== REQUEST_ABORTED && err.code !== REMOTE_AUDIO_FAILED
+  return err.kind === 'server' && (err.status === 502 || err.status === 503 || err.status === 504) && !enveloped.has(err)
 }
 
 function aborted(raw?: unknown): ApiClientError {
@@ -336,7 +392,7 @@ function mapError(err: unknown): ApiClientError {
   const code = data?.error?.code ?? fe?.statusText ?? 'unknown'
   const message = data?.error?.message ?? fe?.message ?? 'Request failed'
 
-  return errorFromStatus(status, code, message, err, detailsOf(data))
+  return errorFromStatus(status, code, message, err, detailsOf(data), typeof data?.error?.code === 'string')
 }
 
 /** The answer is JSON (an error envelope, or the address of a clip on R2), not the bytes of a clip. */
@@ -358,6 +414,7 @@ async function errorOf(response: Response): Promise<ApiClientError> {
     data?.error?.message ?? `HTTP ${response.status}`,
     response,
     detailsOf(data),
+    typeof data?.error?.code === 'string',
   )
 }
 
@@ -372,6 +429,19 @@ function detailsOf(data: ErrorEnvelope | null | undefined): Record<string, unkno
 }
 
 function errorFromStatus(
+  status: number,
+  code: string,
+  message: string,
+  raw: unknown,
+  details: Record<string, unknown> | null,
+  hasCode = false,
+): ApiClientError {
+  const err = build(status, code, message, raw, details)
+  if (hasCode) enveloped.add(err)
+  return err
+}
+
+function build(
   status: number,
   code: string,
   message: string,

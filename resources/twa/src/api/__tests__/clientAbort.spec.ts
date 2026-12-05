@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ofetch } from 'ofetch'
-import { ApiClientError, createApiClient, onNetworkSignal, REQUEST_ABORTED, type NetworkSignal } from '../client'
+import { ApiClientError, createApiClient, onNetworkSignal, REQUEST_ABORTED, RETRY_DELAY_MS, type NetworkSignal } from '../client'
 
 vi.mock('ofetch', () => ({ ofetch: vi.fn() }))
 
@@ -65,8 +65,13 @@ describe('api client — a request the caller drops', () => {
     await expect(client.get('/vocabulary', {}, { signal: new AbortController().signal })).resolves.toEqual({ items: [] })
     expect(signals).toEqual([{ outcome: 'reached', method: 'GET' }])
 
-    vi.mocked(ofetch).mockRejectedValueOnce(Object.assign(new Error('fetch failed'), { response: undefined }) as never)
-    const err = await client.get('/vocabulary', {}, { signal: new AbortController().signal }).catch((e: unknown) => e)
+    // A GET is repeated once after a lost connection (`RequestOptions.retry`): both tries are lost.
+    vi.useFakeTimers()
+    vi.mocked(ofetch).mockRejectedValue(Object.assign(new Error('fetch failed'), { response: undefined }) as never)
+    const pending = client.get('/vocabulary', {}, { signal: new AbortController().signal }).catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+    const err = await pending
+    vi.useRealTimers()
     expect(err).toMatchObject({ kind: 'network' })
     expect((err as ApiClientError).code).not.toBe(REQUEST_ABORTED)
     expect(signals.at(-1)).toEqual({ outcome: 'failed', method: 'GET' })

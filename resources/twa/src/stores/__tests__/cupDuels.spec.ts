@@ -101,3 +101,27 @@ describe('cupDuels: an action ends after another cup was opened', () => {
     expect(store.cupId).toBe(5)
   })
 })
+
+describe('cupDuels: the request_id of a challenge', () => {
+  const sentIds = () => vi.mocked(api.cups.duels.challenge).mock.calls.map((call) => call[1].request_id)
+
+  it('429 cup_check_busy is an uncertain outcome: the next tap sends the same request_id', async () => {
+    const store = useCupDuelsStore()
+    vi.mocked(api.cups.duels.challenge).mockRejectedValueOnce(apiError('rate_limited', 429, 'cup_check_busy')).mockResolvedValueOnce(cupDuel({ id: 7 }))
+    expect(await store.challenge(5, 11)).toBeNull()
+    expect(store.createFailure?.kind).toBe('busy')
+    expect(await store.challenge(5, 11)).not.toBeNull()
+    const ids = sentIds()
+    expect(ids).toHaveLength(2)
+    expect(ids[1]).toBe(ids[0])
+  })
+
+  it('a final refusal (409 cup_duel_already_open) makes the next tap a new attempt', async () => {
+    const store = useCupDuelsStore()
+    vi.mocked(api.cups.duels.challenge).mockRejectedValueOnce(apiError('conflict', 409, 'cup_duel_already_open', { duel_id: 3 })).mockResolvedValueOnce(cupDuel({ id: 7 }))
+    expect(await store.challenge(5, 11)).toBeNull()
+    await store.challenge(5, 11)
+    const ids = sentIds()
+    expect(ids[1]).not.toBe(ids[0])
+  })
+})

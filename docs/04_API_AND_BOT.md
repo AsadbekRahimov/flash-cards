@@ -46,7 +46,8 @@
     "onboarding": { "completed": false, "step": null }
   },
   "account_restored": null,
-  "client_timing": { "sample_percent": 10 }
+  "client_timing": { "sample_percent": 10 },
+  "features": { "cup": true }
 }
 ```
 
@@ -61,6 +62,9 @@
   (приветствие O1). Оба поля — из уже загруженной строки, **0 новых операторов SQL**.
 - `client_timing.sample_percent` (0..100) — доля открытий, которые сообщают свои временные метки (A.21); из конфига
   (`CLIENT_TIMING_SAMPLE_PERCENT`), без запроса к БД. `0` — клиент ничего не шлёт. Нет поля (старый сервер) — тоже ничего.
+- `features.cup` (bool) — кубок включён: `config('cup.access') !== 'off'` (`CupAccess::enabled()`), из конфига, без запроса к БД. `false` — Mini App не
+  спрашивает `GET /cups` (иначе каждое открытие получало бы 403 `cup_unavailable`). `pilot` даёт `true`: допуск конкретной группы решает сервер
+  (A.23). Нет поля (старый сервер) — клиент спрашивает как раньше.
 
 Токен — JWT **v2**: `{iss, sub: learner_id, v: 2, iat, exp}` (без `gid`), TTL 15 мин. Токен без `v = 2` (старый формат,
 где `sub` был `students.id`) отклоняется с 401 `invalid_token`; клиент перелогинивается автоматически (`api/client.ts`).
@@ -923,6 +927,22 @@ Request: `{ "slug": "english-a1" }` (обязателен, строка ≤ 64 �
   Остальные ошибки не меняются: ключа `details` в них нет (не пустой объект, а именно нет). Сообщение `message` — английское и не показывается ученику: TWA выбирает текст по `code` (и `details`). Контракт закреплён тестами
   `PracticeContractTest` и `BattleContractTest` (форма на проводе, ключи `details` каждого кода); в TWA — `ApiClientError.details`. Коды практики — A.16, баттла — A.17.
 
+#### Повтор запросов Mini App
+Клиент (`resources/twa/src/api/client.ts`) **один раз** тихо повторяет запрос, потерянный по дороге; цель — короткие сбои (обрыв мобильной сети,
+секундный 502/503 прокси), а не весь простой выкладки.
+- **Что повторяется:** ошибка `network` (включая наш `timeout`) и HTTP 502 / 503 / 504 **без** `error.code` в теле (так отвечают nginx/Cloudflare;
+  наше приложение код отдаёт всегда, поэтому свой 503, например `practice_audio_unavailable`, не повторяется). Не повторяются 500, 429, любые 4xx,
+  отмена вызывающим. Один повтор, пауза 1,5 с; `timeoutMs` действует на каждую попытку отдельно. Сигнал «нет связи» уходит, только если не удался и повтор.
+- **Метод:** GET — по умолчанию (`retry: false` отключает); POST/PUT/PATCH/DELETE — только с `retry: true` в вызове, и только если сервер
+  засчитывает запрос один раз по `request_id` (повтор возвращает первый результат). Клип (`getBlob`) — один бюджет 15 с на обе попытки; клип на R2,
+  который `<audio>` не смог загрузить, пробуется ещё раз через 1 с.
+- **Помечены `retry: true`:** ответ «Каравана» (`/game/runs/{id}/answer`, `/hint`, `/booster`), покупка `/game/shop/{key}/buy`, ответ практики
+  (`/practice/sessions/{id}/answer`) и замена диктанта (`/replace`), ответ кубка (`/cup-rounds/{id}/answer`), вызов на дуэль (`POST /cups/{id}/duels`).
+- **Не повторяются и почему:** ответ тренировки (`/training/.../review`: нет `request_id`, одноразовый `serve_token`) и экзамена (`/exam/.../answer`:
+  повтор — 409 `already_answered`); баттл (у стора свой цикл повторов и «Повторить», у чтений баттла `retry: false`); опросы (poll баттла и дуэли,
+  статус заказа `/billing/orders/{token}`) — у них свой ритм; ответ в «Парах на время» (`session.timed`): пауза и вторая попытка съели бы
+  серверный дедлайн; аналитика `client-timing` (`keepalive`). Остальные записи не помечены, пока не подтверждена идемпотентность.
+
 ### A.7 `POST /api/twa/promo/redeem`
 Активация промокода (docs/12 §5.5). Rate limit `twa-promo`: **5/мин на learner'а и 60/мин на IP** (429) — защита от подбора кодов.
 
@@ -1738,7 +1758,7 @@ TWA: каждый код — в `KNOWN_ERROR_CODES` и `error.code.<код>` (ru
 |---|---|
 | `GET /game/wallet` | `{balance, earned_total, spent_total, tickets {balance, max}, ledger[20] {amount, kind, created_at, title}}` |
 | `GET /game/shop` | `{items[] {key, kind, slot, effect, price, availability, owned, qty, equipped, locked_reason, title, description, asset}, balance}` |
-| `POST /game/shop/{key}/buy` | `{request_id (uuid)}` → тот же `wallet`, что у `GET /game/wallet` (уже после покупки). Проводка `shop:{learner}:{request_id}`; повтор `request_id` — те же 200 и состояние, второго списания нет |
+| `POST /game/shop/{key}/buy` | `{request_id (uuid)}` → тот же `wallet`, что у `GET /game/wallet` (уже после покупки). Проводка `shop:{learner}:{request_id}`; повтор `request_id` — те же 200 и состояние, второго списания нет (в том числе параллельный повтор: если покупка с этим `request_id` уже в ledger, `item_already_owned` не отдаётся) |
 | `GET /game/class` | `{caravans: [{id, group_title, course {slug, title}, status: active \| finished, starts_at, ends_at, stars_total, target_stars, runs_total, boss {unlocked, defeated, my_attempt: won \| lost \| null}}]}` — караваны активных групп, где ученик активный участник, новые первыми, до 10; короткие строки без таблицы участников (G2.9b). Лимитер `twa-api`. 403 `game_unavailable` |
 | `GET /game/class/{id}` | те же поля + `members [{name, stars, runs, best_score, boss_won, is_me}]` (по `stars DESC, runs DESC`, только имя — без id, username и telegram id; кэш таблицы 60 с у идущего), `my {stars, runs, best_score, boss_won} \| null`, `summary {target_reached, boss_defeated, finished_at} \| null` (у завершённого). `my_attempt` — по забегу `class_boss_key`: `won` / `lost` после завершения боя (победа — ≥ `boss.required_accuracy`), `null` пока боя не было или он идёт. Чужой, отменённый, несуществующий — 404 `class_caravan_not_found`; 403 `game_unavailable` |
 | `GET /game/profile` | `{equipped {slot: {key, asset}}, stops_cleared, cities_cleared, coins, tickets}` (`equipped` — объект, пустой `{}`, пока ничего не надето) |
@@ -2092,7 +2112,7 @@ outbox], строка участника `FOR UPDATE`, UPDATE, событие), 
 |---|---|---|---|
 | `GET /cups/{id}/duels` | `twa-cup-read` 30/мин | 200 `CupDuelListResource` | — |
 | `GET /cups/{id}/duels/{duel}` | `twa-cup-duel-poll` 40/мин (`CUP_DUEL_POLLS_PER_MINUTE`) | 200 `CupDuelResource` | 404: дуэль не видна (видна игрокам; публичная и открытая всем — любому участнику) |
-| `POST /cups/{id}/duels {opponent_participant_id?, public, mode = pairs, kind?, request_id}` | `twa-cup-duel` 20/мин (`CUP_DUEL_ACTIONS_PER_MINUTE`) | 201 новый / 200 тот же `request_id` — `CupDuelResource` | `kind` (docs/33 §11.12, 27.11.2026): `rated` \| `friendly`; нет поля — как раньше (зачётная, если оба слота свободны, иначе товарищеская). `friendly` — никогда не зачётная (`rated: false` сразу), `rated` при **своей** сыгранной зачётной дуэли сегодня — 409 `cup_duel_rating_changed {rated: false}`, вызов не создаётся (сыгранная адресатом — товарищеское предложение, как раньше). 403 `cup_duel_unavailable` (соперника нельзя вызвать — без причины; и когда вызвавший или адресат вышел из кубка / чата, пока вызов создавался — docs/33 §11.12.2 п. 8), `practice_limit_reached` (товарищеская, Free); 409 `cup_duel_already_open {duel_id}`, `cup_duel_limit {scope: daily \| pair \| public_participant \| public_chat, limit}`, `cup_paused {reason}`, `cup_unverifiable {bot_not_admin}`, `cup_not_started`, `cup_not_open`, `cup_round_unavailable`, `practice_mode_disabled`; 410 `cup_closed`; 422 `cup_duel_self`, `cup_duel_mode_invalid`, форма (`public` обязателен, `request_id` — UUID, `mode` — значение `PracticeMode`, `kind` — `rated` / `friendly`); 503 `cup_unverifiable {telegram_unavailable}`; 429 `cup_check_busy` |
+| `POST /cups/{id}/duels {opponent_participant_id?, public, mode = pairs, kind?, request_id}` | `twa-cup-duel` 20/мин (`CUP_DUEL_ACTIONS_PER_MINUTE`) | 201 новый / 200 тот же `request_id` — `CupDuelResource` (и при параллельном повторе: если первая попытка успела создать дуэль, любой отказ повтора — `cup_duel_already_open`, `cup_duel_limit`, `practice_limit_reached` — заменяется этой дуэлью; 429 `cup_check_busy` клиент считает неопределённым исходом и повторяет с тем же `request_id`) | `kind` (docs/33 §11.12, 27.11.2026): `rated` \| `friendly`; нет поля — как раньше (зачётная, если оба слота свободны, иначе товарищеская). `friendly` — никогда не зачётная (`rated: false` сразу), `rated` при **своей** сыгранной зачётной дуэли сегодня — 409 `cup_duel_rating_changed {rated: false}`, вызов не создаётся (сыгранная адресатом — товарищеское предложение, как раньше). 403 `cup_duel_unavailable` (соперника нельзя вызвать — без причины; и когда вызвавший или адресат вышел из кубка / чата, пока вызов создавался — docs/33 §11.12.2 п. 8), `practice_limit_reached` (товарищеская, Free); 409 `cup_duel_already_open {duel_id}`, `cup_duel_limit {scope: daily \| pair \| public_participant \| public_chat, limit}`, `cup_paused {reason}`, `cup_unverifiable {bot_not_admin}`, `cup_not_started`, `cup_not_open`, `cup_round_unavailable`, `practice_mode_disabled`; 410 `cup_closed`; 422 `cup_duel_self`, `cup_duel_mode_invalid`, форма (`public` обязателен, `request_id` — UUID, `mode` — значение `PracticeMode`, `kind` — `rated` / `friendly`); 503 `cup_unverifiable {telegram_unavailable}`; 429 `cup_check_busy` |
 | `POST /cups/{id}/duels/{duel}/accept {expect_rated}` | `twa-cup-duel` | 201 принят сейчас / 200 принят раньше — `CupDuelResource` с `battle_id` | `expect_rated` = `rated_for_me` прочитанной дуэли (не `rated_offered`!). 409 `cup_duel_rating_changed {rated}` (вид изменился после чтения: показать новый статус, принять ещё раз с `rated` из ответа — экран хранит его отдельно от опроса, пока статус дуэли тот же), `cup_duel_closed {status, reason}`, `cup_duel_own`, `battle_busy {battle_id}` (мой матч), `cup_duel_opponent_busy`, `cup_paused`, `battle_disabled`, `practice_mode_disabled`; 403 `cup_duel_unavailable`, `cup_not_member` (принимающий вышел из кубка / чата — и после двери, docs/33 §11.12.2 п. 8; вызвавший вышел — 409 `cup_duel_closed {canceled, left}`); 422 `battle_material_unavailable`, форма (`expect_rated` обязателен); 503 / 429 — проверка членства |
 | `POST /cups/{id}/duels/{duel}/decline` | `twa-cup-duel` | 200 `CupDuelResource` (`declined`; повтор — то же) | 403 `cup_duel_not_recipient` (свой вызов или открытый всем); 409 `cup_duel_closed {status, reason}` |
 | `POST /cups/{id}/duels/{duel}/cancel` | `twa-cup-duel` | 200 `CupDuelResource` (`canceled`, `end_reason: challenger`; повтор — то же) | 404 (не мой вызов); 409 `cup_duel_closed` |

@@ -138,9 +138,12 @@ it('POST /auth keeps its exact JSON shape', function (): void {
             'account_restored',
             // The share of opens that report their timing marks (docs/04 A.21).
             'client_timing' => ['sample_percent'],
+            // What is switched on for the app (docs/04 A.1).
+            'features' => ['cup'],
         ]);
 
     expect($response->json('expires_in'))->toBeInt()
+        ->and($response->json('features.cup'))->toBeBool()
         ->and($response->json('client_timing.sample_percent'))->toBeInt()
         ->and($response->json('account_restored'))->toBeNull()
         ->and($response->json('learner.onboarding_completed'))->toBeFalse()
@@ -148,6 +151,25 @@ it('POST /auth keeps its exact JSON shape', function (): void {
         ->and($response->json('learner.display_name'))->toBeNull()
         ->and($response->json('learner.onboarding'))->toBe(['completed' => false, 'step' => null]);
 });
+
+it('POST /auth tells the app whether the cup is on: off - false, pilot and all - true', function (string $access, bool $expected): void {
+    Config::set('telegram.bot_token', 'test-bot-token-1234567890');
+    Config::set('cup.access', $access);
+    Learner::factory()->create(['telegram_user_id' => 777]);
+
+    $initData = InitDataValidator::sign('test-bot-token-1234567890', [
+        'user' => json_encode(['id' => 777, 'first_name' => 'Alex']),
+        'auth_date' => (string) time(),
+    ]);
+
+    $this->postJson('/api/twa/auth', ['init_data' => $initData])
+        ->assertOk()
+        ->assertJsonPath('features.cup', $expected);
+})->with([
+    'off' => ['off', false],
+    'pilot' => ['pilot', true],
+    'all' => ['all', true],
+]);
 
 it('GET /me keeps its exact JSON shape', function (): void {
     $s = contractTraining();

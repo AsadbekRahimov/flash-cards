@@ -22,6 +22,7 @@ import {
   type WordScore,
   type WordScoreDay,
 } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 type Progress = { done: number; total: number }
 
@@ -426,7 +427,7 @@ export const useTrainingStore = defineStore('training', {
         // Learn-ahead ticket of *this* serve; the server rejects a replay without it.
         serveToken: this.card.serve_token ?? null,
         exercise: shown,
-        timeSpentMs: Math.max(0, Date.now() - this.cardShownAt),
+        timeSpentMs: Math.min(MAX_TIME_SPENT_MS, Math.max(0, Date.now() - this.cardShownAt)),
         quality: grade.quality,
         answer: grade.answer,
         hold,
@@ -542,7 +543,9 @@ export const useTrainingStore = defineStore('training', {
 
     /** The request of an answer: a flash grade goes as `quality`, the rest as `answer`. */
     request(answer: PendingAnswer): Promise<ReviewResponse> {
-      const { sessionId, wordId, timeSpentMs, serveToken, exercise } = answer
+      const { sessionId, wordId, serveToken, exercise } = answer
+      // Also for an answer restored from storage with an older, larger value: it would be refused with 422 again.
+      const timeSpentMs = Math.min(MAX_TIME_SPENT_MS, Math.max(0, answer.timeSpentMs))
       return answer.quality !== null
         ? api.training.review(sessionId, wordId, answer.quality, timeSpentMs, serveToken, exercise)
         : api.training.answer(sessionId, wordId, answer.answer ?? '', timeSpentMs, serveToken, exercise)

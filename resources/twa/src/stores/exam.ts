@@ -13,6 +13,7 @@ import {
   type LevelQuizResultResponse,
   type MockExamResultResponse,
 } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 /** The 403 of `POST /courses/{slug}/mock-exam` for a Free learner: show the paywall, not an error. */
 const MOCK_PAYWALL_CODE = 'exam_simulator_pro_required'
@@ -234,7 +235,7 @@ export const useExamStore = defineStore('exam', {
       const generation = this.generation
       this.selectedIndex = optionIndex
       this.status = 'submitting'
-      const timeSpentMs = Math.max(0, Date.now() - this.questionStartedAt)
+      const timeSpentMs = Math.min(MAX_TIME_SPENT_MS, Math.max(0, Date.now() - this.questionStartedAt))
 
       try {
         const res = await api.exam.answer(this.sessionId, {

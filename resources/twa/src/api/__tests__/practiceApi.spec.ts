@@ -48,8 +48,11 @@ describe('api.practice', () => {
     await api.practice.answer(77, answer)
     await api.practice.replace(77, replace)
 
-    expect(http.post).toHaveBeenNthCalledWith(1, '/practice/sessions/77/answer', answer)
-    expect(http.post).toHaveBeenNthCalledWith(2, '/practice/sessions/77/replace', replace)
+    await api.practice.answer(77, answer, { retry: false })
+
+    expect(http.post).toHaveBeenNthCalledWith(3, '/practice/sessions/77/answer', answer, { retry: false })
+    expect(http.post).toHaveBeenNthCalledWith(1, '/practice/sessions/77/answer', answer, { retry: true })
+    expect(http.post).toHaveBeenNthCalledWith(2, '/practice/sessions/77/replace', replace, { retry: true })
   })
 
   it('audioBlob fetches the audio_url of the element as a blob', async () => {
@@ -71,13 +74,15 @@ describe('api.practice', () => {
 describe('api.battles', () => {
   const READ = { timeoutMs: 8000 }
   const ACT = { timeoutMs: 10_000 }
+  // The reads of the battle itself have the rhythm and the "Retry" of the battle store: the client does not repeat them quietly.
+  const BATTLE_READ = { ...READ, retry: false }
 
   it('options: friendship, course and an optional lesson', async () => {
     await api.battles.options(11, 'english-a1')
     await api.battles.options(11, 'english-a1', 41)
 
-    expect(http.get).toHaveBeenNthCalledWith(1, '/practice/battles/options', { friendship_id: 11, course: 'english-a1' }, READ)
-    expect(http.get).toHaveBeenNthCalledWith(2, '/practice/battles/options', { friendship_id: 11, course: 'english-a1', lesson_id: 41 }, READ)
+    expect(http.get).toHaveBeenNthCalledWith(1, '/practice/battles/options', { friendship_id: 11, course: 'english-a1' }, BATTLE_READ)
+    expect(http.get).toHaveBeenNthCalledWith(2, '/practice/battles/options', { friendship_id: 11, course: 'english-a1', lesson_id: 41 }, BATTLE_READ)
   })
 
   it('reads the list, a battle, its poll and a round - every read with the limit of a read (8 s); the list and the poll in the background', async () => {
@@ -88,9 +93,9 @@ describe('api.battles', () => {
 
     expect(http.get.mock.calls).toEqual([
       ['/practice/battles', undefined, { ...READ, ...BACKGROUND }],
-      ['/practice/battles/15', undefined, READ],
-      ['/practice/battles/15/poll', undefined, { ...READ, ...BACKGROUND }],
-      ['/practice/battles/15/round', { no: 2 }, READ],
+      ['/practice/battles/15', undefined, BATTLE_READ],
+      ['/practice/battles/15/poll', undefined, { ...BATTLE_READ, ...BACKGROUND }],
+      ['/practice/battles/15/round', { no: 2 }, BATTLE_READ],
     ])
   })
 

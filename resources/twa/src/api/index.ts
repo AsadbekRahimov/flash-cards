@@ -118,7 +118,20 @@ export const BATTLE_READ_TIMEOUT_MS = 8_000
 export const BATTLE_ACTION_TIMEOUT_MS = 10_000
 
 const READ = { timeoutMs: BATTLE_READ_TIMEOUT_MS }
+/**
+ * A READ of a battle itself: the battle store has its own state of a lost connection, its own "Retry" and its own rhythm (the poll), so
+ * the client does not repeat it quietly on top (`RequestOptions.retry`).
+ */
+const BATTLE_READ = { ...READ, retry: false }
 const ACT = { timeoutMs: BATTLE_ACTION_TIMEOUT_MS }
+/**
+ * `ACT` for a write that the server counts ONCE per `request_id` (a repeat returns the first result and changes nothing), so that the client
+ * may send it a second time by itself after a lost connection or a 502 / 503 / 504 of the proxy (`RequestOptions.retry`). Only such writes;
+ * the list of them and of what is not repeated: docs/04 A.6 "Повтор запросов Mini App".
+ */
+const ACT_ONCE = { ...ACT, retry: true }
+/** A read that has a rhythm of its own (a poll of the store): the client does not repeat it quietly. */
+const NO_RETRY = { retry: false }
 
 /**
  * Lazy-built singleton API client. Constructed on first access so Pinia
@@ -275,7 +288,8 @@ export const api = {
       client().post<CheckoutResponse>('/billing/checkout', { plan: 'pro', period, provider, ...(placement ? { placement } : {}) }),
     /** A Pro offer became visible (docs/13 §5.1): 204, counted once a day per placement by the server. */
     offerViewed: (placement: OfferPlacement) => client().post<void>('/billing/offer-viewed', { placement }),
-    order: (token: string) => client().get<OrderStatusResponse>(`/billing/orders/${encodeURIComponent(token)}`),
+    /** Polled by the store (its own pause and its own number of tries): no quiet repeat. */
+    order: (token: string) => client().get<OrderStatusResponse>(`/billing/orders/${encodeURIComponent(token)}`, undefined, NO_RETRY),
     cancel: () => client().post<MeResponse>('/billing/subscription/cancel'),
     resume: () => client().post<MeResponse>('/billing/subscription/resume'),
   },
@@ -372,11 +386,11 @@ export const api = {
     /** A run of "Karvon" as the server has it (the restart of an interrupted screen, the re-read after a conflict). 410 `game_run_closed`: it is over. */
     get: (id: number, options?: RequestOptions) => client().get<GameRunView>(`/game/runs/${id}`, undefined, options),
     /** One answer; a repeat with the same `request_id` returns the first result. */
-    answer: (id: number, body: GameAnswerRequest) => client().post<GameAnswerResponse>(`/game/runs/${id}/answer`, { ...body }, ACT),
+    answer: (id: number, body: GameAnswerRequest) => client().post<GameAnswerResponse>(`/game/runs/${id}/answer`, { ...body }, ACT_ONCE),
     /** The hint of the bazaar: coins for options taken away or the first letters. */
-    hint: (id: number, body: GameHintRequest) => client().post<GameHintResponse>(`/game/runs/${id}/hint`, { ...body }, ACT),
+    hint: (id: number, body: GameHintRequest) => client().post<GameHintResponse>(`/game/runs/${id}/hint`, { ...body }, ACT_ONCE),
     /** A booster of the stock on the run (`hint`: the current element; the others: the whole run). The reply is the run; a repeat with the same `request_id` costs nothing. */
-    booster: (id: number, body: GameBoosterRequest) => client().post<GameRunView>(`/game/runs/${id}/booster`, { ...body }, ACT),
+    booster: (id: number, body: GameBoosterRequest) => client().post<GameRunView>(`/game/runs/${id}/booster`, { ...body }, ACT_ONCE),
     /** "Leave the run": it does not count (finished / abandoned). */
     abandon: (id: number) => client().post<GameRunView>(`/game/runs/${id}/abandon`, { confirm: true }, ACT),
     /** The clip of an element (`audio_url` of its projection): fetched with the token, played from a blob. */
@@ -392,14 +406,14 @@ export const api = {
     /** Starts the clock of a timed game (no body); idempotent: a second call returns the same deadline. */
     start: (id: number) => client().post<PracticeSession>(`/practice/sessions/${id}/start`),
     /** One answer; a repeat with the same `request_id` returns the first result. */
-    answer: (id: number, body: PracticeAnswerRequest) =>
-      client().post<PracticeAnswerResponse>(`/practice/sessions/${id}/answer`, { ...body }),
+    answer: (id: number, body: PracticeAnswerRequest, options: { retry?: boolean } = {}) =>
+      client().post<PracticeAnswerResponse>(`/practice/sessions/${id}/answer`, { ...body }, { retry: options.retry ?? true }),
     /** Swaps a dictation whose clip does not play, without a penalty (docs/16 §10.4). */
     replace: (id: number, body: PracticeReplaceRequest) =>
-      client().post<PracticeSession>(`/practice/sessions/${id}/replace`, { ...body }),
+      client().post<PracticeSession>(`/practice/sessions/${id}/replace`, { ...body }, { retry: true }),
     /**
      * The clip of a dictation: `audioUrl` is the `audio_url` of the element; fetched with the token, played from a blob.
-     * Gives up after 15 s (a `network` error); `signal` stops it sooner - the screen was left, a newer clip is wanted.
+     * Gives up after 15 s in all, a quiet repeat of the request included (a `network` error; a clip on R2 that cannot be loaded into the `<audio>` is tried once more after 1 s, on top); `signal` stops it sooner - the screen was left, a newer clip is wanted.
      */
     audioBlob: (audioUrl: string, signal?: AbortSignal) => client().getBlob(audioUrl, signal),
   },
@@ -423,7 +437,7 @@ export const api = {
     /** The catalogue with what the learner owns, has in stock and wears, and the balance. */
     shop: (options?: RequestOptions) => client().get<GameShop>('/game/shop', undefined, options),
     /** Buys an item (the reply is the wallet after it); a repeat with the same `request_id` charges once. 404 `item_not_found`, 409 `item_not_purchasable` / `item_already_owned` / `coins_insufficient`. */
-    buy: (key: string, body: GameBuyRequest) => client().post<GameWallet>(`/game/shop/${encodeURIComponent(key)}/buy`, { ...body }),
+    buy: (key: string, body: GameBuyRequest) => client().post<GameWallet>(`/game/shop/${encodeURIComponent(key)}/buy`, { ...body }, { retry: true }),
     /** What the learner wears and how far they have come. */
     profile: (options?: RequestOptions) => client().get<GameProfile>('/game/profile', undefined, options),
     /** Puts an item on (`item_key`) or takes the slot's item off (`null`); the reply is the profile. 404 `item_not_found`. */
@@ -438,19 +452,19 @@ export const api = {
           course,
           ...(lessonId !== null ? { lesson_id: lessonId } : {}),
         },
-        READ,
+        BATTLE_READ,
       ),
     /** The list is best effort on every screen that shows it: a background read. */
     list: () => client().get<BattleListResponse>('/practice/battles', undefined, { ...READ, ...BACKGROUND }),
     invite: (body: BattleInviteRequest) => client().post<Battle>('/practice/battles', { ...body }, ACT),
-    get: (id: number) => client().get<Battle>(`/practice/battles/${id}`, undefined, READ),
+    get: (id: number) => client().get<Battle>(`/practice/battles/${id}`, undefined, BATTLE_READ),
     /**
      * The heartbeat of a battle: read every two seconds while the room or the match is on screen. After a battle is over it is
      * also the cheap way to ask whether a rematch has been offered (it carries `rematch`, and runs outside the `twa-api` budget). A
      * background read: the battle has its own state of a lost connection.
      */
-    poll: (id: number) => client().get<BattlePoll>(`/practice/battles/${id}/poll`, undefined, { ...READ, ...BACKGROUND }),
-    round: (id: number, no: number) => client().get<BattleRound>(`/practice/battles/${id}/round`, { no }, READ),
+    poll: (id: number) => client().get<BattlePoll>(`/practice/battles/${id}/poll`, undefined, { ...BATTLE_READ, ...BACKGROUND }),
+    round: (id: number, no: number) => client().get<BattleRound>(`/practice/battles/${id}/round`, { no }, BATTLE_READ),
     accept: (id: number) => client().post<Battle>(`/practice/battles/${id}/accept`, undefined, ACT),
     decline: (id: number) => client().post<Battle>(`/practice/battles/${id}/decline`, undefined, ACT),
     cancel: (id: number) => client().post<Battle>(`/practice/battles/${id}/cancel`, undefined, ACT),
@@ -487,7 +501,7 @@ export const api = {
     /** Resumes an attempt: the same tasks, the original deadline. */
     round: (attemptId: number) => client().get<CupRound>(`/cup-rounds/${attemptId}`, undefined, READ),
     /** 409 `answer_already_accepted` / `element_not_current` / `cup_round_expired`; 410 `cup_closed`. */
-    answer: (attemptId: number, body: CupAnswerRequest) => client().post<CupAnswerResponse>(`/cup-rounds/${attemptId}/answer`, { ...body }, ACT),
+    answer: (attemptId: number, body: CupAnswerRequest) => client().post<CupAnswerResponse>(`/cup-rounds/${attemptId}/answer`, { ...body }, ACT_ONCE),
     /** The clip of a `listen` task (`audio_url` of the task). */
     audioBlob: (audioUrl: string, signal?: AbortSignal) => client().getBlob(audioUrl, signal),
     /** The setup of a draft by an administrator of the chat. 403 `cup_not_chat_admin`. */
@@ -511,7 +525,7 @@ export const api = {
        * limit}`, `cup_paused`, `cup_not_started`, `cup_round_unavailable`; 403 `cup_duel_unavailable`, `practice_limit_reached`; 410
        * `cup_closed`; 422 `cup_duel_self`, `cup_duel_mode_invalid`.
        */
-      challenge: (id: number, body: CupDuelChallengeRequest) => client().post<CupDuel>(`/cups/${id}/duels`, { ...body }, ACT),
+      challenge: (id: number, body: CupDuelChallengeRequest) => client().post<CupDuel>(`/cups/${id}/duels`, { ...body }, ACT_ONCE),
       /**
        * Accepts (201; 200 accepted before): go to `/battles/{battle_id}` at once. 409 `cup_duel_rating_changed {rated}` (show the new
        * status, accept again with it), `cup_duel_closed {status, reason}`, `cup_duel_own`, `battle_busy {battle_id}`,

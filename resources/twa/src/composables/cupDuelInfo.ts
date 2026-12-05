@@ -39,7 +39,12 @@ const isId = (value: unknown): value is number => typeof value === 'number' && N
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
 
 function duelFailureOf(kind: DuelFailureKind, message: string, err: unknown, extra: Partial<DuelFailure> = {}): DuelFailure {
-  const uncertain = err instanceof ApiClientError ? err.kind === 'network' || err.kind === 'server' || err.kind === 'rate_limited' : true
+  // 429 `cup_check_busy` - another check of the same learner (maybe the first try of this very challenge) is on its way: whether the
+  // challenge was made is not known yet, the repeat with the same `request_id` brings the duel if it was.
+  const uncertain =
+    err instanceof ApiClientError
+      ? err.kind === 'network' || err.kind === 'server' || err.kind === 'rate_limited' || err.code === 'cup_check_busy'
+      : true
   return { kind, message, uncertain, duelId: null, battleId: null, rated: null, limitHit: null, ...extra }
 }
 

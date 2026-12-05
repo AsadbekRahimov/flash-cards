@@ -112,6 +112,51 @@ it('challenges a participant: an open rated duel for ten minutes, one open chall
         ->and(ProductEvent::query()->where('name', 'cup.duel_challenged')->count())->toBe(1);
 });
 
+it('answers a parallel repeat of a challenge with the duel its first try made, not with a refusal caused by that duel', function (): void {
+    ['cup' => $cup, 'learners' => [$a], 'participants' => [, $pb]] = CupDuelKit::running();
+    $request = 'bbbbbbbb-0000-4000-8000-000000000001';
+
+    // The race, honestly: the first try commits its duel right after the repeat's own check of the request found nothing (the listener
+    // runs once the SELECT by `request_id` is done - its answer, null, is already in the hands of the repeat) and before the limits.
+    $fired = false;
+    $first = null;
+    DB::listen(function ($query) use (&$fired, &$first, $a, $cup, $pb, $request): void {
+        if ($fired || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'cup_duels') || ! str_contains($query->sql, 'request_id')) {
+            return;
+        }
+        $fired = true;
+        $first = CupDuelKit::challenge($a, $cup, $pb, requestId: $request);
+    });
+
+    $outcome = CupDuelKit::challenge($a, $cup, $pb, requestId: $request);
+
+    expect($fired)->toBeTrue()
+        ->and($first?->created)->toBeTrue()
+        ->and($outcome->created)->toBeFalse()
+        ->and($outcome->duel->id)->toBe($first->duel->id)
+        ->and(CupDuel::query()->count())->toBe(1);
+});
+
+it('keeps the refusal of a challenge when no duel of its request exists, and never answers with the duel of another participant', function (): void {
+    ['cup' => $cup, 'learners' => [$a, $b], 'participants' => [$pa, $pb]] = CupDuelKit::running();
+    $request = 'cccccccc-0000-4000-8000-000000000001';
+
+    $mine = CupDuelKit::challenge($a, $cup, $pb, requestId: $request)->duel;
+
+    // A new request while my challenge is open: the refusal stays, with its code.
+    [$code, $details] = duelRefusal(fn () => CupDuelKit::challenge($a, $cup, $pb, requestId: 'cccccccc-0000-4000-8000-000000000002'));
+    expect($code)->toBe('cup_duel_already_open')->and($details)->toBe(['duel_id' => $mine->id]);
+
+    // The same request id of another participant is another request: his own duel, never mine.
+    $theirs = CupDuelKit::challenge($b, $cup, $pa, requestId: $request);
+    expect($theirs->created)->toBeTrue()->and($theirs->duel->id)->not->toBe($mine->id)
+        ->and($theirs->duel->challenger_participant_id)->toBe($pb->id);
+
+    // ... and when he is refused, the duel of the same id of the other one does not answer for him.
+    [$code] = duelRefusal(fn () => CupDuelKit::challenge($b, $cup, $pa, requestId: 'cccccccc-0000-4000-8000-000000000003'));
+    expect($code)->toBe('cup_duel_already_open')->and(CupDuel::query()->count())->toBe(2);
+});
+
 it('lets a new challenge replace an open one whose time is up, closing it on the way', function (): void {
     ['cup' => $cup, 'learners' => [$a], 'start' => $now] = CupDuelKit::running();
     $first = CupDuelKit::challenge($a, $cup, public: true, now: $now)->duel;

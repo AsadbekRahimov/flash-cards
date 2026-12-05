@@ -80,6 +80,15 @@ describe('practice store — timed pairs', () => {
     expect(store.session?.timed?.started).toBe(true)
   })
 
+  it('a timed answer goes without the quiet repeat of the client (the pause would eat the deadline of the server); a plain session keeps it', async () => {
+    const store = await loaded(timedSession(40_000))
+    vi.mocked(api.practice.answer).mockResolvedValue(answerResponse({ verdict: 'correct', pair: match, round_done: false, penalty_ms: 0, session: timedSession(40_000, 1) }))
+
+    await store.answer(match)
+
+    expect(vi.mocked(api.practice.answer).mock.calls[0]?.[2]).toEqual({ retry: false })
+  })
+
   it('a right pair: no verdict screen, the score goes up', async () => {
     const store = await loaded(timedSession(40_000))
     vi.mocked(api.practice.answer).mockResolvedValue(
