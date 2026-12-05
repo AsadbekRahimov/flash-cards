@@ -20,6 +20,9 @@ vi.mock('ofetch', () => ({ ofetch: vi.fn() }))
 const client = createApiClient({ getToken: () => 'jwt', onUnauthorized: async () => '' })
 const fetchFailed = () => Object.assign(new TypeError('Failed to fetch'), { response: undefined })
 
+/** These tests are about what a LOST request does to F5, so the quiet repeat of the client (`RequestOptions.retry`, 1.5 s) is off: one loss is the loss. */
+const NO_QUIET_REPEAT = { retry: false }
+
 const mounts = { profile: 0 }
 
 /** The profile: a background read (`/achievements`) on mount, its failure swallowed; the test makes the main load (`/me`) itself. */
@@ -27,7 +30,7 @@ const Profile = defineComponent({
   setup() {
     onMounted(() => {
       mounts.profile += 1
-      void client.get('/achievements', undefined, BACKGROUND).catch(() => undefined)
+      void client.get('/achievements', undefined, { ...BACKGROUND, ...NO_QUIET_REPEAT }).catch(() => undefined)
     })
     return () => h('section', { 'data-testid': 'profile' }, [h('h1', 'Профиль')])
   },
@@ -78,7 +81,7 @@ describe('App — F5 and the background reads of a screen', () => {
     expect(w.find('[data-testid=offline-screen]').exists()).toBe(false)
 
     vi.mocked(ofetch).mockRejectedValueOnce(fetchFailed())
-    await client.get('/me').catch(() => undefined)
+    await client.get('/me', undefined, NO_QUIET_REPEAT).catch(() => undefined)
     await flushPromises()
 
     expect(w.find('[data-testid=offline-screen]').exists()).toBe(true)
@@ -97,7 +100,7 @@ describe('App — F5 and the background reads of a screen', () => {
     vi.mocked(ofetch).mockRejectedValueOnce(fetchFailed())
     const w = await mountApp()
     vi.mocked(ofetch).mockRejectedValueOnce(fetchFailed())
-    await client.get('/me').catch(() => undefined)
+    await client.get('/me', undefined, NO_QUIET_REPEAT).catch(() => undefined)
     await flushPromises()
     expect(w.find('[data-testid=offline-screen]').exists()).toBe(true)
 

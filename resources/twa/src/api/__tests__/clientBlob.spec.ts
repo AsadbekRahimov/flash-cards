@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ofetch } from 'ofetch'
-import { ApiClientError, BLOB_TIMEOUT_MS, createApiClient } from '../client'
+import { ApiClientError, BLOB_TIMEOUT_MS, createApiClient, RETRY_DELAY_MS } from '../client'
 import { setLocale } from '@/i18n'
 
 vi.mock('ofetch', () => ({ ofetch: vi.fn() }))
@@ -201,6 +201,11 @@ describe('api client — getBlob: the time limit and the stop', () => {
 
     expect(BLOB_TIMEOUT_MS).toBe(15_000)
     expect(sent().signal.aborted).toBe(true)
+    // The request is repeated once, quietly, with a limit of its own; only then the error goes to the dictation.
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS)
+    expect(sent(1).signal.aborted).toBe(true)
     const err = await result
     expect(err).toBeInstanceOf(ApiClientError)
     expect(err).toMatchObject({ kind: 'network', status: 0, code: 'network' })
@@ -273,7 +278,7 @@ describe('api client — getBlob: the time limit and the stop', () => {
   it('a request repeated after a refreshed token has a limit of its own, not what was left of the first', async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'invalid_token', message: 'x' } }), { status: 401 }))
-      .mockImplementationOnce(hang)
+      .mockImplementation(hang)
     const onUnauthorized = vi.fn(async () => 'new')
 
     const result = client(onUnauthorized).getBlob(PATH).catch((e: unknown) => e)
@@ -283,6 +288,9 @@ describe('api client — getBlob: the time limit and the stop', () => {
     await vi.advanceTimersByTimeAsync(1)
 
     expect(sent(1).signal.aborted).toBe(true)
+    // ... and then the quiet repeat, which has its own limit too
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS + BLOB_TIMEOUT_MS)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(await result).toMatchObject({ kind: 'network' })
   })
 })

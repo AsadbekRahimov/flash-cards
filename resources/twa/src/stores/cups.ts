@@ -3,6 +3,7 @@ import { api } from '@/api'
 import { BACKGROUND } from '@/api/background'
 import { ApiClientError } from '@/api/client'
 import type { CupListResponse } from '@/api/types'
+import { useAuthStore } from '@/stores/auth'
 
 export type CupListItem = CupListResponse['cups'][number]
 
@@ -26,7 +27,7 @@ let inFlight: Promise<void> | null = null
 /**
  * "My cups" (docs/04 A.23 `GET /cups`, docs/33 §7.1): the entries of the cup on "Today" (one card) and in "Profile" (a row), and the
  * list `/cups`. One light request with a short freshness: "Today" opened again within `CUPS_FRESH_MS` asks nothing; a switched off cup
- * (`cup_unavailable`) is never asked again in this session. A failure is silent (the entries are secondary) and is trusted as long.
+ * (`cup_unavailable`, or `features.cup: false` of `/auth`) is never asked. A failure is silent (the entries are secondary) and is trusted as long.
  * The state of today's round of each cup is the server's (`me.today`); a round played here makes the next reader ask again.
  */
 export const useCupsStore = defineStore('cups', {
@@ -48,6 +49,8 @@ export const useCupsStore = defineStore('cups', {
     /** Reads "my cups" unless a read is young (`force` - the list screen: always). One request at a time. */
     async load(force = false): Promise<void> {
       if (this.unavailable) return
+      // `/auth` said the cup is switched off (docs/04 A.1 `features.cup`): nothing to ask; `cups` stays null, so no card and no row.
+      if (useAuthStore().cupEnabled === false) return
       if (!force && this.checkedAt !== null && Date.now() - this.checkedAt < CUPS_FRESH_MS) return
       if (inFlight !== null) return inFlight
       inFlight = (async () => {

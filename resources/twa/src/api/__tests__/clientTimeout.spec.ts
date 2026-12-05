@@ -33,7 +33,7 @@ afterEach(() => vi.useRealTimers())
 describe('api client — the limit of a JSON request', () => {
   it('gives up a request that hangs at the limit, not before, as a lost connection (network, code timeout)', async () => {
     hang()
-    const result = client().get('/practice/battles/15/poll', undefined, { timeoutMs: 8000 }).catch((err: unknown) => err)
+    const result = client().get('/practice/battles/15/poll', undefined, { timeoutMs: 8000, retry: false }).catch((err: unknown) => err)
 
     await vi.advanceTimersByTimeAsync(7999)
     expect(vi.getTimerCount()).toBe(1) // still waiting
@@ -80,7 +80,7 @@ describe('api client — the limit of a JSON request', () => {
       new Promise((_resolve, reject) => {
         options.signal?.addEventListener('abort', () => reject(new DOMException('Reading the body was aborted.', 'AbortError')))
       })) as never)
-    const result = client().get('/practice/battles/15', undefined, { timeoutMs: 8000 }).catch((err: unknown) => err)
+    const result = client().get('/practice/battles/15', undefined, { timeoutMs: 8000, retry: false }).catch((err: unknown) => err)
 
     await vi.advanceTimersByTimeAsync(8000)
 
@@ -114,7 +114,7 @@ describe('api client — the limit of a JSON request', () => {
       })
     }) as never)
 
-    const result = client(() => token, refresh).get('/practice/battles/15/poll', undefined, { timeoutMs: 8000 }).catch((err: unknown) => err)
+    const result = client(() => token, refresh).get('/practice/battles/15/poll', undefined, { timeoutMs: 8000, retry: false }).catch((err: unknown) => err)
     await vi.advanceTimersByTimeAsync(6000) // the first request fails with a 401 at 6 s
     await vi.advanceTimersByTimeAsync(5000) // the refresh takes 5 s: 11 s in all, more than the limit
     expect(refresh).toHaveBeenCalledTimes(1)

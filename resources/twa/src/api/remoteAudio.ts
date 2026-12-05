@@ -104,3 +104,31 @@ export function probeRemoteAudio(url: string, signal?: AbortSignal, graceMs: num
     }
   })
 }
+
+/**
+ * {@link probeRemoteAudio} with one quiet repeat: a clip that the device could not load (a bucket that was away for a second, a lost
+ * connection) is tried again after `retryMs`, and only then is the failure told. An abort, and the grace, are not repeated.
+ */
+export async function probeRemoteAudioOnce(url: string, signal?: AbortSignal, retryMs: number = REMOTE_PROBE_RETRY_MS): Promise<void> {
+  try {
+    await probeRemoteAudio(url, signal)
+  } catch (err) {
+    if (!(err instanceof RemoteAudioError)) throw err
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = (): void => {
+        clearTimeout(timer)
+        reject(new DOMException('The load was cancelled', 'AbortError'))
+      }
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      }, retryMs)
+      if (signal?.aborted) return onAbort()
+      signal?.addEventListener('abort', onAbort, { once: true })
+    })
+    await probeRemoteAudio(url, signal)
+  }
+}
+
+/** After a clip on R2 failed to load: the pause before it is tried once more. */
+export const REMOTE_PROBE_RETRY_MS = 1_000

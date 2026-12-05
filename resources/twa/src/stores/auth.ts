@@ -16,6 +16,8 @@ interface AuthState {
   accountRestored: AccountRestored | null
   /** Shown (or being shown) in this session: a token refresh must not show it again, even when `seen` failed. */
   restoredShown: boolean
+  /** `features.cup` of the last `/auth`: false - the cup is switched off and `/cups` is not asked; null - not known (not told yet, an older server). */
+  cupEnabled: boolean | null
 }
 
 const pendingLogins = new WeakMap<object, Promise<void>>()
@@ -30,6 +32,7 @@ export const useAuthStore = defineStore('auth', {
     error: null,
     accountRestored: null,
     restoredShown: false,
+    cupEnabled: null,
   }),
 
   getters: {
@@ -60,6 +63,7 @@ export const useAuthStore = defineStore('auth', {
           if (res.account_restored && !this.restoredShown) this.accountRestored = res.account_restored
           // The learner's own choice (onboarding / settings) beats Telegram's language_code picked at startup.
           if ((SUPPORTED_LOCALES as readonly string[]).includes(res.learner.locale)) setLocale(res.learner.locale as Locale)
+          this.cupEnabled = res.features?.cup ?? null
           // The timing marks of the open (docs/04 A.21): the share of opens that report, and "authenticated" (both once per open).
           setTimingSampleRate(res.client_timing?.sample_percent)
           markTiming('auth_ready')

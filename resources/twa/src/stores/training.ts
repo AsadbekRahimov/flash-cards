@@ -164,6 +164,9 @@ export interface PendingAnswer {
   at: number
 }
 
+/** The server refuses (422) a `time_spent_ms` over this; a card left open longer, or a pending answer restored from storage, is cut to it. */
+export const MAX_TIME_SPENT_MS = 600_000
+
 const pendingKey = (sessionId: number): string => `training:pending-review:${sessionId}`
 
 /** Best effort: storage can be full, switched off or gone (iOS clears it in the background); the answer in the store is enough then. */
@@ -426,7 +429,7 @@ export const useTrainingStore = defineStore('training', {
         // Learn-ahead ticket of *this* serve; the server rejects a replay without it.
         serveToken: this.card.serve_token ?? null,
         exercise: shown,
-        timeSpentMs: Math.max(0, Date.now() - this.cardShownAt),
+        timeSpentMs: Math.min(MAX_TIME_SPENT_MS, Math.max(0, Date.now() - this.cardShownAt)),
         quality: grade.quality,
         answer: grade.answer,
         hold,
@@ -542,7 +545,9 @@ export const useTrainingStore = defineStore('training', {
 
     /** The request of an answer: a flash grade goes as `quality`, the rest as `answer`. */
     request(answer: PendingAnswer): Promise<ReviewResponse> {
-      const { sessionId, wordId, timeSpentMs, serveToken, exercise } = answer
+      const { sessionId, wordId, serveToken, exercise } = answer
+      // Also for an answer restored from storage with an older, larger value: it would be refused with 422 again.
+      const timeSpentMs = Math.min(MAX_TIME_SPENT_MS, Math.max(0, answer.timeSpentMs))
       return answer.quality !== null
         ? api.training.review(sessionId, wordId, answer.quality, timeSpentMs, serveToken, exercise)
         : api.training.answer(sessionId, wordId, answer.answer ?? '', timeSpentMs, serveToken, exercise)

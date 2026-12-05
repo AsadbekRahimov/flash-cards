@@ -46,7 +46,8 @@
     "onboarding": { "completed": false, "step": null }
   },
   "account_restored": null,
-  "client_timing": { "sample_percent": 10 }
+  "client_timing": { "sample_percent": 10 },
+  "features": { "cup": true }
 }
 ```
 
@@ -61,6 +62,9 @@
   (приветствие O1). Оба поля — из уже загруженной строки, **0 новых операторов SQL**.
 - `client_timing.sample_percent` (0..100) — доля открытий, которые сообщают свои временные метки (A.21); из конфига
   (`CLIENT_TIMING_SAMPLE_PERCENT`), без запроса к БД. `0` — клиент ничего не шлёт. Нет поля (старый сервер) — тоже ничего.
+- `features.cup` (bool) — кубок включён: `config('cup.access') !== 'off'` (`CupAccess::enabled()`), из конфига, без запроса к БД. `false` — Mini App не
+  спрашивает `GET /cups` (иначе каждое открытие получало бы 403 `cup_unavailable`). `pilot` даёт `true`: допуск конкретной группы решает сервер
+  (A.23). Нет поля (старый сервер) — клиент спрашивает как раньше.
 
 Токен — JWT **v2**: `{iss, sub: learner_id, v: 2, iat, exp}` (без `gid`), TTL 15 мин. Токен без `v = 2` (старый формат,
 где `sub` был `students.id`) отклоняется с 401 `invalid_token`; клиент перелогинивается автоматически (`api/client.ts`).

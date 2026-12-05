@@ -15,6 +15,8 @@ import {
 } from '@/api/types'
 
 /** The 403 of `POST /courses/{slug}/mock-exam` for a Free learner: show the paywall, not an error. */
+/** The server refuses (422) a `time_spent_ms` over this (`ExamController::answer`). */
+const MAX_TIME_SPENT_MS = 600_000
 const MOCK_PAYWALL_CODE = 'exam_simulator_pro_required'
 
 export type ExamStatus =
@@ -234,7 +236,7 @@ export const useExamStore = defineStore('exam', {
       const generation = this.generation
       this.selectedIndex = optionIndex
       this.status = 'submitting'
-      const timeSpentMs = Math.max(0, Date.now() - this.questionStartedAt)
+      const timeSpentMs = Math.min(MAX_TIME_SPENT_MS, Math.max(0, Date.now() - this.questionStartedAt))
 
       try {
         const res = await api.exam.answer(this.sessionId, {

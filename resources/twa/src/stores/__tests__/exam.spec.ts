@@ -265,3 +265,21 @@ describe('exam store — resuming a join', () => {
     expect(api.exam.result).not.toHaveBeenCalled()
   })
 })
+
+describe('exam store — time_spent_ms is cut to what the server takes (max 600000)', () => {
+  it('a question that hung on the screen for an hour is answered with 10 minutes', async () => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    vi.mocked(api.exam.answer).mockRejectedValueOnce(new ApiClientError('network', 0, 'unknown', 'x'))
+    const store = useExamStore()
+    store.sessionId = 5
+    store.currentIndex = 2
+    store.currentQuestion = { word_id: 9 } as never
+    store.status = 'answering'
+    store.questionStartedAt = Date.now() - 3_600_000
+
+    await store.submitAnswer(1)
+
+    expect(vi.mocked(api.exam.answer).mock.calls[0]?.[1]).toMatchObject({ question_index: 2, word_id: 9, time_spent_ms: 600_000 })
+  })
+})

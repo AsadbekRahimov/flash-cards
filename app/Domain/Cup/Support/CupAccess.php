@@ -16,6 +16,15 @@ use App\Models\TelegramGroup;
  */
 final class CupAccess
 {
+    /**
+     * The feature is on for somebody (`CUP_ACCESS` is not `off`): config only, no query. `pilot` counts as on - whether a given group is in
+     * is still the server's call ({@see self::allowsGroup()}). Handed to the Mini App in `/auth` so it does not ask `/cups` of a switched-off cup.
+     */
+    public static function enabled(): bool
+    {
+        return (string) config('cup.access', 'off') !== 'off';
+    }
+
     public static function allowsGroup(TelegramGroup $group): bool
     {
         return match ((string) config('cup.access', 'off')) {

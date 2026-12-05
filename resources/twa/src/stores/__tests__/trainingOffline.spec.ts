@@ -309,3 +309,32 @@ describe('training store — a reload of the tab with a waiting answer', () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull()
   })
 })
+
+describe('training store — time_spent_ms is cut to what the server takes (max 600000)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+    window.sessionStorage.clear()
+  })
+
+  it('a card that hung on the screen for an hour is sent as 10 minutes', async () => {
+    vi.mocked(api.training.start).mockResolvedValueOnce(started())
+    const store = useTrainingStore()
+    await store.start(1)
+    store.cardShownAt = Date.now() - 3_600_000
+    vi.mocked(api.training.review).mockResolvedValueOnce(reviewed())
+
+    await store.submitReview(4)
+
+    expect(vi.mocked(api.training.review).mock.calls[0]?.[3]).toBe(600_000)
+  })
+
+  it('a pending answer restored with an older, larger value is cut before it is sent', async () => {
+    const store = useTrainingStore()
+    vi.mocked(api.training.review).mockResolvedValueOnce(reviewed())
+
+    await store.request({ sessionId: 1, wordId: 7, serveToken: 'ticket-7', exercise: 'flash', timeSpentMs: 9_999_999, quality: 4, answer: null, hold: false, introduction: false, at: 0 })
+
+    expect(vi.mocked(api.training.review).mock.calls[0]?.[3]).toBe(600_000)
+  })
+})
