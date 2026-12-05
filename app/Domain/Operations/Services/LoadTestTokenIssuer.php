@@ -12,7 +12,7 @@ use RuntimeException;
 
 /**
  * Test learners and their JWTs for the k6 scenarios (`load:tokens`, tests/load/k6). Every virtual learner needs a token of its
- * own: the per-learner limiters (`twa-api`, `twa-review`, ...) would otherwise cap the whole test at 60 requests a minute.
+ * own: the per-learner limiters (`twa-api`, `twa-review`, ...) would otherwise cap the whole test at 100 requests a minute.
  * Learner N has telegram_user_id = BASE + N, so a repeat run takes the same rows instead of piling up new ones.
  * Only local, testing and staging: the tokens are real, signed with the live secret. The created learners carry `meta.load_test`
  * and `dm_blocked_at` (no reminders to the made-up IDs); a row with such an ID WITHOUT the mark is a real learner (Telegram IDs

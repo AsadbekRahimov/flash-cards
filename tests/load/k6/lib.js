@@ -13,7 +13,7 @@ export const TOKENS_FILE = __ENV.TOKENS_FILE || '/data/load-tokens.json';
 export const THINK_SCALE = parseFloat(__ENV.THINK_SCALE || '1');
 
 // Any 5xx fails the run (threshold `server_errors: count==0`); a 429 means the harness itself is faster than the
-// per-learner limiters (`twa-api` / `twa-review` 60 per minute): the scenario is then wrong, not the server.
+// per-learner limiters (`twa-api` 100 / `twa-review` 60 per minute): the scenario is then wrong, not the server.
 export const serverErrors = new Counter('server_errors');
 export const rateLimited = new Counter('rate_limited');
 

@@ -96,7 +96,7 @@ function boosterStandOnHinted(GameRun $run): void
 /** @param array<string, mixed> $extra */
 function boosterPost(Learner $learner, int $runId, string $itemKey, array $extra = [], ?string $requestId = null): TestResponse
 {
-    Cache::flush(); // `twa-api` is 60 requests a minute, and the clock of the test is frozen
+    Cache::flush(); // `twa-api` is 100 requests a minute, and the clock of the test is frozen
 
     return test()->withHeaders(PracticeKit::headers($learner))->postJson("/api/twa/game/runs/{$runId}/booster", ['request_id' => $requestId ?? (string) Str::uuid(), 'item_key' => $itemKey, ...$extra]);
 }

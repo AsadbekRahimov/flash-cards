@@ -176,7 +176,7 @@ it('keeps the exact shape of a run and of an answer for each of the nine kinds o
                 expect(gameContractLeaks($response->json('run')))->toBe([])
                     ->and($response->json('verdict'))->toBe('correct');
             }
-            Cache::flush(); // `twa-api` is 60 requests a minute, and the clock of the test is frozen
+            Cache::flush(); // `twa-api` is 100 requests a minute, and the clock of the test is frozen
         }
     }
 
