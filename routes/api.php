@@ -336,7 +336,7 @@ Route::prefix('twa')->group(function (): void {
     });
 
     // The poll of a battle lives OUTSIDE `twa-api` (docs/16 §7.5): a request every 2 s for as long as a room or a match is on screen is
-    // 30 a minute (two tabs, 60), and inside `twa-api` it would eat the whole budget of 60 and choke the rounds and the answers. It has
+    // 30 a minute (two tabs, 60), and inside `twa-api` it would eat the whole budget of 100 and choke the rounds and the answers. It has
     // a bucket of its own (90 a minute) - a limit still, so that a loop in a client or a script runs into it, not into the database.
     Route::middleware([TwaAuth::class, SetTwaLocale::class, 'throttle:twa-battle-poll'])->group(function (): void {
         Route::get('/practice/battles/{battle}/poll', [BattleController::class, 'poll'])
@@ -345,7 +345,7 @@ Route::prefix('twa')->group(function (): void {
     });
 
     // The start, the answers and the replacement of a solo practice session live OUTSIDE `twa-api` (docs/16 §7.5): in the game against the
-    // clock every match, right or wrong, is a request (2-3 a second at best), and inside `twa-api` the 60 a minute would end the game at ~50
+    // clock every match, right or wrong, is a request (2-3 a second at best), and inside `twa-api` the 100 a minute would end the game at ~90
     // pairs. The bucket of their own (`twa-practice-answer`) is a limit still, so that a script runs into it, not into the database.
     Route::middleware([TwaAuth::class, SetTwaLocale::class, 'throttle:twa-practice-answer'])->group(function (): void {
         Route::prefix('practice/sessions/{session}')->whereNumber('session')->group(function (): void {
@@ -356,7 +356,7 @@ Route::prefix('twa')->group(function (): void {
     });
 
     // The audio of a practice session and of a battle lives OUTSIDE `twa-api` (docs/16 §7.5): five clips are loaded at once when a
-    // room is entered, and that preloading must not eat the general budget of 60 requests a minute. It has its own limiter.
+    // room is entered, and that preloading must not eat the general budget of 100 requests a minute. It has its own limiter.
     Route::middleware([TwaAuth::class, SetTwaLocale::class, 'throttle:twa-practice-audio'])->group(function (): void {
         Route::get('/game/runs/{run}/audio/{element}', [GameRunController::class, 'audio'])
             ->where('run', '[0-9]{1,18}')

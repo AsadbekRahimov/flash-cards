@@ -1288,11 +1288,11 @@ afterCommit: product_events (session_finished при завершении)
 | Имя | Лимит | Маршруты | Почему отдельно |
 |---|---|---|---|
 | `twa-practice-open` | 10/мин | `POST /practice/sessions`, `POST /practice/battles` (вместе с `twa-battle-invite`) | создание = снимок + запросы материала |
-| `twa-practice-answer` | 240/мин | `…/sessions/{id}/start`, `…/answer`, `…/replace` | вне `twa-api` (60): в игре на время каждое сопоставление, верное или нет, — запрос, и 60/мин обрывали игру на ~50 парах; человек делает ≤ 2–3 касаний в секунду, лимит остаётся защитой от скрипта |
+| `twa-practice-answer` | 240/мин | `…/sessions/{id}/start`, `…/answer`, `…/replace` | вне `twa-api` (100): в игре на время каждое сопоставление, верное или нет, — запрос, и общий лимит (тогда 60/мин) обрывал игру на ~50 парах; человек делает ≤ 2–3 касаний в секунду, лимит остаётся защитой от скрипта |
 | `twa-practice-audio` | 60/мин | оба `…/audio/{element}` | 5 клипов за раз при входе в комнату; вне `twa-api`, чтобы предзагрузка не съедала основной бюджет |
 | `twa-battle-invite` | 5/мин | `POST /practice/battles` | каждое — снимок, строка, ЛС другу |
 | `twa-battle-action` | 60/мин | accept/decline/cancel/ready/surrender/answer/audio-failed | |
-| `twa-battle-poll` | 90/мин | `GET …/poll` | опрос раз в 2 с = 30/мин, две вкладки — 60; **вне** `twa-api`, иначе опрос съел бы половину общего бюджета (60) и душил бы `round`/`answer`. Не «без лимита»: буг цикла или скрипт упёрлись бы в этот бакет, не в БД |
+| `twa-battle-poll` | 90/мин | `GET …/poll` | опрос раз в 2 с = 30/мин, две вкладки — 60; **вне** `twa-api`, иначе опрос съел бы половину общего бюджета (100) и душил бы `round`/`answer`. Не «без лимита»: буг цикла или скрипт упёрлись бы в этот бакет, не в БД |
 
 Маршруты опроса и аудио объявляются отдельной группой `Route::middleware([TwaAuth::class, SetTwaLocale::class, 'throttle:twa-battle-poll'])` / `'throttle:twa-practice-audio'` без `twa-api`. Остальные — внутри существующей группы `twa-api` с дополнительным `throttle:…` на маршруте (как `twa-friends`).
 

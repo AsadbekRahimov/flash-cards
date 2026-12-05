@@ -3,7 +3,7 @@
 //
 // Thresholds (owner's decision 03.11.2026): p95 < 300 ms on every hot endpoint at 1 250 active learners, no 5xx.
 //
-// Pacing: one VU = one learner with a token of its own. `twa-api` allows 60 requests a minute per learner for ALL routes,
+// Pacing: one VU = one learner with a token of its own. `twa-api` allows 100 requests a minute per learner for ALL routes,
 // `twa-review` 60 and `twa-session-create` 10 more. Like the Mini App (resources/twa/src/stores/training.ts, submit()), the
 // scenario gets the first card from `POST /training/sessions` and subsequent cards from `POST /review`. The
 // fallback `GET /next` is for older servers without a `card` key. The browsing is browse() of flows.js (shared with the mix): Today
@@ -11,7 +11,7 @@
 // of a center makes 5 browsing requests, a member 6 (after `make load-seed`: LOAD_SCENARIO_CLASS_SHARE, 0.2, of the test learners). With CARDS_PER_SESSION=8 an iteration makes
 // at most 16 requests (6 browsing + open + 8 review + finish) with at least ~30.5 s of pauses at THINK_SCALE=1 (0.5-1.5 s,
 // 4 x 1-3 s, 8 x 3-6 s, 2-5 s; the request time is not counted), so the worst case is ~31 requests a minute against
-// `twa-api` 60, ~16 reviews against `twa-review` 60 and ~2 session opens against `twa-session-create` 10: a well-paced run
+// `twa-api` 100, ~16 reviews against `twa-review` 60 and ~2 session opens against `twa-session-create` 10: a well-paced run
 // never sees a 429 (the `rate_limited` threshold checks exactly that).
 //
 // Run: `make load-test` (see docs/STAGING_PHASE2_CHECKLIST.md §7.3).

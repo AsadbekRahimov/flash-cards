@@ -5,7 +5,7 @@
 //
 // Pacing follows the cost table of docs/AUDIT_2026-11-10_RU.md §2: training ~13-20 requests a minute per learner, game and
 // practice 10-40, battle ~40 (two polls every 2 s for a pair = 30 a minute per player, plus the answers). All of the
-// non-poll requests share the per-learner limiter `twa-api` (60 a minute): the think times keep a well-paced run under it, and the
+// non-poll requests share the per-learner limiter `twa-api` (100 a minute): the think times keep a well-paced run under it, and the
 // `rate_limited` threshold of the scenarios says when they do not.
 import { check, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
@@ -101,7 +101,7 @@ export function openToday(token, device) {
 /**
  * Opening the Mini App and looking around (the light path of twa-hot-paths.js, docs/11 O4): Today (+ assignments by the rule of
  * openToday()), profile, courses, practice hub, billing catalog. 5 requests (6 for a member of a group) with ~9 s of pauses at
- * THINK_SCALE=1 (0.5-1.5 s, 4 x 1-3 s): ~33 requests a minute of a learner who only browses, under `twa-api` 60.
+ * THINK_SCALE=1 (0.5-1.5 s, 4 x 1-3 s): ~33 requests a minute of a learner who only browses, under `twa-api` 100.
  */
 export function browse(token, course, device) {
   openToday(token, device);

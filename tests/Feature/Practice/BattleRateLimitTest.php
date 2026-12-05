@@ -14,7 +14,7 @@ use Tests\Support\Practice\BattleKit;
 use Tests\Support\Practice\PracticeKit;
 
 /*
- * docs/16 §7.5: the limiters of the battle, keyed by the learner. The common `twa-api` (60 a minute) covers the reads and the actions;
+ * docs/16 §7.5: the limiters of the battle, keyed by the learner. The common `twa-api` (100 a minute) covers the reads and the actions;
  * the invitation (`twa-practice-open` + `twa-battle-invite`, 5 a minute) and the actions (`twa-battle-action`, 60) have buckets of their
  * own on top of it. The POLL (`twa-battle-poll`, 90) and the AUDIO (`twa-practice-audio`, 60) are OUTSIDE `twa-api`: a poll every 2 s is
  * 30 a minute and must not eat the budget of the rounds and the answers; five clips loaded at once must not either.
@@ -67,7 +67,7 @@ it('puts each route of the battle behind the limiters the document names, the po
     expect(route(BattleReader::AUDIO_ROUTE, ['battle' => 15, 'element' => 'eD4abcdefgh'], false))->toBe('/api/twa/practice/battles/15/audio/eD4abcdefgh');
 });
 
-it('keeps the poll out of the budget of `twa-api`: 30 polls and 60 other requests in a minute all pass, the 61st other request is 429, and the polls go on', function (): void {
+it('keeps the poll out of the budget of `twa-api`: 30 polls and 100 other requests in a minute all pass, the 101st other request is 429, and the polls go on', function (): void {
     [$me, $friend, $course, $lesson, $friendship] = BattleKit::world();
     $id = BattleHttp::room($me, $friend, $friendship, PracticeMode::Collocation, $course, $lesson);
     PracticeKit::resetLimiters($me);
@@ -75,8 +75,8 @@ it('keeps the poll out of the budget of `twa-api`: 30 polls and 60 other request
     foreach (range(1, 30) as $_) {
         BattleHttp::poll($me, $id)->assertOk();   // a minute of a screen that polls every 2 s
     }
-    foreach (range(1, 60) as $_) {
-        BattleHttp::view($me, $id)->assertOk();   // all 60 of `twa-api` are still there
+    foreach (range(1, 100) as $_) {
+        BattleHttp::view($me, $id)->assertOk();   // all 100 of `twa-api` are still there
     }
     BattleHttp::view($me, $id)->assertStatus(429)->assertHeader('Retry-After');
 

@@ -21,7 +21,7 @@ use Tests\Support\Practice\PracticeKit;
 /*
  * docs/16 §7.5: six limiters, keyed by the learner (`twa-api` is the common one). Opening sits on top of `twa-api`;
  * the answers of a session and the audio live OUTSIDE it (a timed game is a request per match, five clips are loaded at once:
- * neither may eat the budget of 60 requests a minute). The limiters of
+ * neither may eat the budget of 100 requests a minute). The limiters of
  * the battle (invite, action, poll) are registered here; their routes arrive with 18.6b.
  */
 
@@ -103,7 +103,7 @@ it('refuses the 11th opening of a session in a minute with 429, for that learner
     expect(PracticeSession::query()->count())->toBe(2);
 });
 
-it('keeps the answers outside `twa-api`: 100 answers in a minute of a timed game get no 429, the bucket of the answers (240) stops the 241st', function (): void {
+it('keeps the answers outside `twa-api`: 110 answers in a minute of a timed game get no 429, the bucket of the answers (240) stops the 241st', function (): void {
     [$learner, $course] = PairsTimedKit::world();
     $headers = PracticeKit::headers($learner);
     $session = $this->withHeaders($headers)->postJson('/api/twa/practice/sessions', ['mode' => 'pairs_timed', 'course' => $course->slug])->assertCreated()->json();
@@ -111,14 +111,14 @@ it('keeps the answers outside `twa-api`: 100 answers in a minute of a timed game
     $element = $started['current']['id'];
     $wrong = ['request_id' => (string) Str::uuid(), 'element_id' => $element, 'answer' => ['left_id' => $started['current']['left'][0]['id'], 'right_id' => $started['current']['right'][0]['id']]];
 
-    // 100 answers (right or wrong, each is a request): never a 429 - the answer of the minute 61 would have been one in `twa-api`.
-    foreach (range(1, 100) as $_) {
+    // 110 answers (right or wrong, each is a request): never a 429 - the answer of the minute 101 would have been one in `twa-api`.
+    foreach (range(1, 110) as $_) {
         expect($this->withHeaders($headers)->postJson("/api/twa/practice/sessions/{$session['id']}/answer", [...$wrong, 'request_id' => (string) Str::uuid()])->status())->not->toBe(429);
     }
 
-    // The common bucket is full (60) and stops the routes behind it, not the answers.
+    // The common bucket is full (100) and stops the routes behind it, not the answers.
     PracticeKit::resetLimiters($learner);
-    PracticeKit::exhaust('twa-api', $learner, 60);
+    PracticeKit::exhaust('twa-api', $learner, 100);
     $this->withHeaders($headers)->getJson("/api/twa/practice/sessions/{$session['id']}")->assertStatus(429);
     expect($this->withHeaders($headers)->postJson("/api/twa/practice/sessions/{$session['id']}/answer", [...$wrong, 'request_id' => (string) Str::uuid()])->status())->not->toBe(429);
     PracticeKit::resetLimiters($learner);
@@ -169,8 +169,8 @@ it('answers the refusal of the limiters of the practice outside the envelope of 
         expect((int) $response->headers->get('Retry-After'))->toBeGreaterThan(0);
     };
 
-    // The common bucket (60 a minute) in front of the hub, the session and the answer.
-    PracticeKit::exhaust('twa-api', $learner, 60);
+    // The common bucket (100 a minute) in front of the hub, the session and the answer.
+    PracticeKit::exhaust('twa-api', $learner, 100);
     $refused($this->withHeaders($headers)->getJson("/api/twa/practice/hub?course={$course->slug}"));
     PracticeKit::resetLimiters($learner);
 

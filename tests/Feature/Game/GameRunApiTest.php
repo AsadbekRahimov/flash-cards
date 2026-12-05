@@ -123,7 +123,7 @@ it('plays a run over HTTP from the start to the end: every kind that comes, the 
             $last = apiAnswer($learner, $id, $element['id'], $answer)->assertOk();
             expect($last->json('verdict'))->toBe('correct')->and($last->json('run.id'))->toBe($id);
         }
-        // the clock of a test is frozen: the 60 requests a minute of `twa-api` are not what is tested here
+        // the clock of a test is frozen: the 100 requests a minute of `twa-api` are not what is tested here
         apiNewMinute($learner);
     }
 
@@ -505,19 +505,19 @@ it('limits the start to 10 a minute per learner and puts the routes behind the l
         ->and($limiters('twa.game.runs.audio'))->toBe(['throttle:twa-practice-audio'])
         ->and(route('twa.game.runs.audio', ['run' => 9, 'element' => 'eAbc'], false))->toBe('/api/twa/game/runs/9/audio/eAbc');
 
-    // The bucket of the answers is 120 a minute per learner (and `twa-api` still caps a minute at 60 requests).
+    // The bucket of the answers is 120 a minute per learner (and `twa-api` still caps a minute at 100 requests).
     $request = Request::create('/');
     $request->attributes->set('twa', ['learner_id' => 5]);
     $limit = RateLimiter::limiter('twa-game-answer')($request);
     expect($limit->maxAttempts)->toBe(120)->and($limit->key)->toBe('twa-game-answer|5');
 });
 
-it('stops the answers of a learner at the 61st request of a minute (twa-api), with Retry-After', function (): void {
+it('stops the answers of a learner at the 101st request of a minute (twa-api), with Retry-After', function (): void {
     [$learner, $course, $lesson] = GameKit::stop(8);
     $id = apiStart($learner, $course->slug, $lesson->id)->assertCreated()->json('id');
     $element = GameKit::current(GameRun::query()->findOrFail($id));
 
-    foreach (range(1, 58) as $_) { // the start was the first request
+    foreach (range(1, 98) as $_) { // the start was the first request
         apiAnswer($learner, $id, 'eNope', ['skip' => true])->assertStatus(422);
     }
     apiAnswer($learner, $id, $element['id'], ['skip' => true])->assertOk();

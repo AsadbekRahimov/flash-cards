@@ -909,7 +909,7 @@ Request: `{ "slug": "english-a1" }` (обязателен, строка ≤ 64 �
 
 ### A.6 Общие правила
 - Все даты в ISO 8601 UTC.
-- Rate limit: 60 запросов/минуту на learner'а (кроме `/tts` — 30/мин, `/promo/redeem` — A.7, `POST /billing/checkout` — A.8, `POST /training/sessions` — 10/мин, `/decks*` — A.10, `DELETE /me/organizations/{id}` — A.11, практика — A.16, баттл — A.17). `TwaAuth` выполняется **до** `throttle:*`
+- Rate limit: 100 запросов/минуту на learner'а (кроме `/tts` — 30/мин, `/promo/redeem` — A.7, `POST /billing/checkout` — A.8, `POST /training/sessions` — 10/мин, `/decks*` — A.10, `DELETE /me/organizations/{id}` — A.11, практика — A.16, баттл — A.17). `TwaAuth` выполняется **до** `throttle:*`
   (`bootstrap/app.php`, `prependToPriorityList`), поэтому ключ лимитера — `learner_id`, а не IP.
 - При любой 4xx/5xx (кроме 422 валидации Laravel) ответ — `ApiErrorResource`:
 ```json
@@ -1152,7 +1152,7 @@ Request: `{ "slug": "english-a1" }` (обязателен, строка ≤ 64 �
 Отказ — **403** `practice_limit_reached` с `details` `{kind: "sessions" | "battles", limit, used, resets_at}` и событие `practice.limit_reached {kind, limit}`; `message` — текст на языке ученика (`lang/*/practice.php`), TWA ведёт по коду: пейвол `practice_limit` с остатком. Порядок: доступ → выключатель режима → **лимит** → курс, урок, активная сессия, материал (ученик у лимита получает 403 и при неизвестном курсе, и при незавершённой сессии — её можно доиграть из `hub.active_session`).
 Решает БД: подсчёт — в транзакции создания под `FOR NO KEY UPDATE` строки ученика (две вкладки за последнее место — одна сессия, `PracticeLimitsConcurrencyTest`). Остаток — в `GET /me` → `practice.limits` (A.2), в хабе (`limits`) и в ответе 201 открытия (значение после открытия). Цена: один SQL на блок (оба счётчика), на открытие у Free — 4 запроса сверх прежних; у Pro — ничего.
 
-**Лимиты** (ключ — `learner_id`, `TwaAuth` раньше `throttle`): все маршруты, кроме аудио и `…/start` / `…/answer` / `…/replace` сессии, под `twa-api` (60/мин); дополнительно `POST /practice/sessions` — `twa-practice-open` **10/мин**; `…/start`, `…/answer` и `…/replace` — `twa-practice-answer` **240/мин** (вне `twa-api`: в игре на время каждое сопоставление — запрос)
+**Лимиты** (ключ — `learner_id`, `TwaAuth` раньше `throttle`): все маршруты, кроме аудио и `…/start` / `…/answer` / `…/replace` сессии, под `twa-api` (100/мин); дополнительно `POST /practice/sessions` — `twa-practice-open` **10/мин**; `…/start`, `…/answer` и `…/replace` — `twa-practice-answer` **240/мин** (вне `twa-api`: в игре на время каждое сопоставление — запрос)
 (быстрый ученик сопоставляет ~40 пар в минуту); аудио — `twa-practice-audio` **60/мин** и **вне** `twa-api` (клипы грузятся пачкой и не должны съедать общий бюджет).
 Отказ лимитера — 429 **вне** конверта A.6 (middleware `throttle:` отвечает сам, как в A.17): `{"message": "Too Many Attempts."}` и заголовок `Retry-After` (секунды до сброса), без `error` и без кода (у запроса, который просит не JSON, — например, у аудио с `Accept: audio/mpeg` — вместо тела страница HTML; статус и `Retry-After` те же).
 TWA различает отказ по статусу, а не по коду: `api/client.ts` отдаёт любой 429 как `rate_limited`; форму закрепляет `PracticeRateLimitTest`.
@@ -1333,7 +1333,7 @@ TWA: каждый код — в `KNOWN_ERROR_CODES` и `error.code.<код>` (ru
 
 | Метод и путь | Лимитеры | Ответ |
 |---|---|---|
-| `GET /practice/battles/options?friendship_id=&course=[&lesson_id=]` | `twa-api` 60/мин | `BattleOptionsResource` |
+| `GET /practice/battles/options?friendship_id=&course=[&lesson_id=]` | `twa-api` 100/мин | `BattleOptionsResource` |
 | `GET /practice/battles` | `twa-api` | `BattleListResource` |
 | `POST /practice/battles` | `twa-api` + `twa-practice-open` 10/мин + `twa-battle-invite` **5/мин** | **201** `BattleResource` |
 | `GET /practice/battles/{id}` | `twa-api` | `BattleResource` |
@@ -1345,7 +1345,7 @@ TWA: каждый код — в `KNOWN_ERROR_CODES` и `error.code.<код>` (ru
 | `GET /practice/battles/{id}/audio/{element}` | только `twa-practice-audio` **60/мин** (вне `twa-api`) | `audio/mpeg` |
 
 - `POST /battles` считает и отказанные попытки (409, 422): каждое приглашение — снимок, строки и ЛС другу. `twa-practice-open` общий с соло (A.16).
-- Опрос раз в 2 с — 30 запросов в минуту (две вкладки — 60). Внутри `twa-api` (60) он съел бы бюджет раундов и ответов, поэтому у него свой бакет; это не «без лимита»: цикл в клиенте или скрипт упрутся в 90/мин, а не в БД.
+- Опрос раз в 2 с — 30 запросов в минуту (две вкладки — 60). Внутри `twa-api` (100) он съел бы бюджет раундов и ответов, поэтому у него свой бакет; это не «без лимита»: цикл в клиенте или скрипт упрутся в 90/мин, а не в БД.
   `BattleRateLimitTest`: 30 опросов и 60 других запросов за минуту проходят, 61-й другой запрос — 429, а опрос идёт дальше (и наоборот: 91-й опрос — 429, остальной API жив). `twa-battle-action` — один бакет на все семь действий.
 - Аудио — пять клипов подряд при входе в комнату диктанта: свой бакет, чтобы предзагрузка не тратила общий бюджет.
 
