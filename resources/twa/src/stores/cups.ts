@@ -49,8 +49,13 @@ export const useCupsStore = defineStore('cups', {
     /** Reads "my cups" unless a read is young (`force` - the list screen: always). One request at a time. */
     async load(force = false): Promise<void> {
       if (this.unavailable) return
-      // `/auth` said the cup is switched off (docs/04 A.1 `features.cup`): nothing to ask; `cups` stays null, so no card and no row.
-      if (useAuthStore().cupEnabled === false) return
+      // `/auth` said the cup is switched off (docs/04 A.1 `features.cup`): nothing to ask, and the state is the one a 403 `cup_unavailable`
+      // leaves - no card, no row, and the list screen says "not available" instead of "no cups yet".
+      if (useAuthStore().cupEnabled === false) {
+        this.unavailable = true
+        this.cups = null
+        return
+      }
       if (!force && this.checkedAt !== null && Date.now() - this.checkedAt < CUPS_FRESH_MS) return
       if (inFlight !== null) return inFlight
       inFlight = (async () => {

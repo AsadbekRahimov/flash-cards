@@ -17,6 +17,7 @@ import type {
 } from '@/api/gameRunTypes'
 import type { GameBoosterLimitHit } from '@/api/gameShopTypes'
 import type { PracticeVerdict } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 /**
  * loading (the run is being read) → event (the banner of a sandstorm / oasis / bazaar, ~1.5 s) → playing ⇄ submitting → reveal
@@ -93,9 +94,6 @@ interface GameRunState {
   /** Epoch ms when the element appeared: `time_spent_ms` is telemetry measured from it. */
   elementShownAt: number
 }
-
-/** Telemetry only (docs/16 §2.6): an hour in front of an element says nothing more than ten minutes. */
-const MAX_TIME_SPENT_MS = 600_000
 
 /** A failure after which the server may or may not have counted the request: the same request is repeated as it was. */
 function isUncertain(err: unknown): boolean {

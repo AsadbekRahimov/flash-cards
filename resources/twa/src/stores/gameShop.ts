@@ -110,6 +110,17 @@ export const useGameShopStore = defineStore('gameShop', {
       }
     },
 
+    /** The wallet again (after `item_already_owned`): quietly, the screen stays; a failure keeps the balance it has. */
+    async reloadWallet(): Promise<void> {
+      try {
+        const wallet = await api.gameShop.wallet()
+        this.wallet = wallet
+        this.setBalance(wallet.balance)
+      } catch {
+        // the screen keeps what it has
+      }
+    },
+
     /** The catalogue again (after `item_not_found`, a purchase that the server says is not needed): quietly, the screen stays. */
     async reloadShop(): Promise<void> {
       try {
@@ -139,6 +150,8 @@ export const useGameShopStore = defineStore('gameShop', {
             if (typeof balance === 'number') this.setBalance(balance)
           } else if (err.code === 'item_already_owned') {
             this.patchItem(key, (item) => ({ ...item, owned: true, qty: Math.max(item.qty, 1) }))
+            // The coins may have gone already (a parallel try, the quiet repeat of the client after a lost reply): the balance is the server's.
+            await this.reloadWallet()
           } else if (err.code === 'item_not_found') {
             void this.reloadShop()
           }

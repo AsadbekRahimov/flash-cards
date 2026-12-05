@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ofetch } from 'ofetch'
-import { createApiClient, onNetworkSignal, RETRY_DELAY_MS, type NetworkSignal } from '../client'
+import { BLOB_TIMEOUT_MS, createApiClient, onNetworkSignal, RETRY_DELAY_MS, type NetworkSignal } from '../client'
 
 vi.mock('ofetch', () => ({ ofetch: vi.fn() }))
 
@@ -142,6 +142,33 @@ describe('api client - the quiet repeat', () => {
     expect(calls()).toBe(2)
   })
 
+  it('repeats a marked POST after a 502 without our code, with the same body', async () => {
+    vi.mocked(ofetch).mockRejectedValueOnce(fetchError(502, '<html>bad gateway</html>')).mockResolvedValueOnce({ ok: true } as never)
+
+    const result = client().post('/practice/sessions/7/answer', { request_id: 'r9' }, { retry: true })
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+
+    await expect(result).resolves.toEqual({ ok: true })
+    expect(vi.mocked(ofetch).mock.calls.map((c) => (c[1] as { body: unknown }).body)).toEqual([{ request_id: 'r9' }, { request_id: 'r9' }])
+  })
+
+  it('the chain: lost connection, the repeat, a 401, the refresh, the third try', async () => {
+    let token = 'old'
+    const onUnauthorized = vi.fn(async () => (token = 'new'))
+    vi.mocked(ofetch)
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(fetchError(401, { error: { code: 'invalid_token', message: 'x' } }))
+      .mockResolvedValueOnce({ ok: true } as never)
+
+    const result = createApiClient({ getToken: () => token, onUnauthorized }).post('/x', { request_id: 'r1' }, { retry: true })
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+
+    await expect(result).resolves.toEqual({ ok: true })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+    expect(calls()).toBe(3)
+    expect((vi.mocked(ofetch).mock.calls[2]![1] as { headers: Record<string, string> }).headers.Authorization).toBe('Bearer new')
+  })
+
   it('the refresh of a 401 is another mechanism: it still happens after a repeat, and does not count as one', async () => {
     let token = 'old'
     const c = createApiClient({ getToken: () => token, onUnauthorized: async () => (token = 'new') })
@@ -178,6 +205,29 @@ describe('api client - the quiet repeat of a clip', () => {
 
     expect(await result).toMatchObject({ kind: 'server', status: 502 })
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('one budget of BLOB_TIMEOUT_MS for both tries: a request lost early gets the rest of it, a request that used it all is not repeated', async () => {
+    const hang = (_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+
+    // lost at once: the second try has 15 s - 1.5 s, and the end comes at 15 s in all
+    fetchMock.mockRejectedValueOnce(lost()).mockImplementationOnce(hang)
+    const early = client().getBlob('/practice/sessions/7/audio/e1').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS - RETRY_DELAY_MS - 1)
+    expect(fetchMock.mock.calls[1]![1].signal.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(await early).toMatchObject({ kind: 'network' })
+
+    // hung for the whole budget: nothing is left after the pause, no second try
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(hang)
+    const late = client().getBlob('/practice/sessions/7/audio/e1').catch((e: unknown) => e)
+    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS + RETRY_DELAY_MS * 2)
+    expect(await late).toMatchObject({ kind: 'network' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('gives the clip of the second try', async () => {

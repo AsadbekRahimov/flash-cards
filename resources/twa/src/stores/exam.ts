@@ -13,10 +13,9 @@ import {
   type LevelQuizResultResponse,
   type MockExamResultResponse,
 } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 /** The 403 of `POST /courses/{slug}/mock-exam` for a Free learner: show the paywall, not an error. */
-/** The server refuses (422) a `time_spent_ms` over this (`ExamController::answer`). */
-const MAX_TIME_SPENT_MS = 600_000
 const MOCK_PAYWALL_CODE = 'exam_simulator_pro_required'
 
 export type ExamStatus =

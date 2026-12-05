@@ -178,6 +178,29 @@ describe('gameShop store - buying', () => {
     expect(store.items.find((i) => i.key === 'carpet_bukhara')?.owned).toBe(true)
   })
 
+  it('409 item_already_owned: the wallet is read again, so the balance is the one after the purchase that went through', async () => {
+    const store = await loaded()
+    vi.mocked(api.gameShop.buy).mockRejectedValue(apiError('conflict', 409, 'item_already_owned'))
+    vi.mocked(api.gameShop.wallet).mockResolvedValue(wallet({ balance: 120 }))
+
+    await store.buy('carpet_bukhara')
+
+    expect(api.gameShop.wallet).toHaveBeenCalledTimes(2) // the load and the re-read
+    expect(store.balance).toBe(120)
+    expect(store.buying).toBeNull()
+  })
+
+  it('409 item_already_owned: a wallet that cannot be read changes nothing', async () => {
+    const store = await loaded()
+    vi.mocked(api.gameShop.buy).mockRejectedValue(apiError('conflict', 409, 'item_already_owned'))
+    vi.mocked(api.gameShop.wallet).mockRejectedValue(apiError('network', 0, 'network'))
+
+    const result = await store.buy('carpet_bukhara')
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'item_already_owned' } })
+    expect(store.balance).toBe(200)
+  })
+
   it('409 item_not_purchasable carries its reason', async () => {
     const store = await loaded()
     vi.mocked(api.gameShop.buy).mockRejectedValue(apiError('conflict', 409, 'item_not_purchasable', { reason: 'pro' }))

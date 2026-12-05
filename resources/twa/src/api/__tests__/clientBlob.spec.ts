@@ -201,11 +201,9 @@ describe('api client — getBlob: the time limit and the stop', () => {
 
     expect(BLOB_TIMEOUT_MS).toBe(15_000)
     expect(sent().signal.aborted).toBe(true)
-    // The request is repeated once, quietly, with a limit of its own; only then the error goes to the dictation.
-    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(BLOB_TIMEOUT_MS)
-    expect(sent(1).signal.aborted).toBe(true)
+    // The whole 15 s were spent: no quiet repeat (the budget is one for both tries, see clientRetry.spec).
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 2)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     const err = await result
     expect(err).toBeInstanceOf(ApiClientError)
     expect(err).toMatchObject({ kind: 'network', status: 0, code: 'network' })
@@ -288,9 +286,9 @@ describe('api client — getBlob: the time limit and the stop', () => {
     await vi.advanceTimersByTimeAsync(1)
 
     expect(sent(1).signal.aborted).toBe(true)
-    // ... and then the quiet repeat, which has its own limit too
-    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS + BLOB_TIMEOUT_MS)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    // the budget is spent: no quiet repeat
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 2)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(await result).toMatchObject({ kind: 'network' })
   })
 })

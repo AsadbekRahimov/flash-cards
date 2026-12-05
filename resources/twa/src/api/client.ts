@@ -77,8 +77,8 @@ export interface RequestOptions {
   background?: boolean
   /**
    * The one quiet repeat of a request that was lost to the network (a `network` error, the `timeout` too) or answered 502 / 503 / 504 by a
-   * proxy (no code of ours in the body; our own 503, `practice_audio_unavailable`, is the server's word and is not repeated) - a deploy
-   * takes the app away for ~45 s, a mobile network drops a reply. Default: a GET repeats, anything else does not. `true` on a write says
+   * proxy (no code of ours in the body; our own 503, `practice_audio_unavailable`, is the server's word and is not repeated). It covers
+   * a short hiccup (a mobile network drops a reply, the proxy blinks for a second), not a whole deploy. Rules: docs/04 A.6. Default: a GET repeats, anything else does not. `true` on a write says
    * the server counts it once per `request_id` (a repeat is safe); `false` on a GET: it has a rhythm of its own (a poll). The pause
    * is `RETRY_DELAY_MS`, the `timeoutMs` limit is every attempt's own, and the screen hears of `failed` only if the repeat failed too.
    */
@@ -241,11 +241,12 @@ export function createApiClient(opts: ClientOptions) {
    * cannot load from there is a `network` error with the code `remote_audio_failed`. A JSON 200 without a usable address is a
    * `server` error `bad_audio_location`.
    *
-   * The request is stopped after `BLOB_TIMEOUT_MS`, or when the caller's `signal` fires (the screen was left, a newer
+   * The request is stopped after `BLOB_TIMEOUT_MS` - ONE budget for both of its tries (a request lost early is repeated once after
+   * `RETRY_DELAY_MS` with what is left of it; none left, no repeat) - or when the caller's `signal` fires (the screen was left, a newer
    * clip is wanted): both end as a `network` error - the headers and the body alike are under the same limit - and the
    * caller, which knows it dropped the load, ignores it.
    */
-  async function requestBlob(path: string, signal?: AbortSignal, retried = false, again = false): Promise<ClipBody> {
+  async function requestBlob(path: string, signal?: AbortSignal, retried = false, again = false, until: number = Date.now() + BLOB_TIMEOUT_MS): Promise<ClipBody> {
     const url = baseURL + localPath(path)
     const headers: Record<string, string> = { Accept: 'audio/mpeg, application/json;q=0.5', 'Accept-Language': getLocale() }
     const sentToken = opts.getToken()
@@ -253,7 +254,8 @@ export function createApiClient(opts: ClientOptions) {
 
     const controller = new AbortController()
     const stop = (): void => controller.abort()
-    const timer = setTimeout(stop, BLOB_TIMEOUT_MS)
+    // One budget for both tries of the request: the second gets what is left of it (`until`), so the clip fails after `BLOB_TIMEOUT_MS`, not after two.
+    const timer = setTimeout(stop, Math.max(0, until - Date.now()))
     signal?.addEventListener('abort', stop, { once: true })
 
     let apiErr: ApiClientError | undefined
@@ -280,11 +282,12 @@ export function createApiClient(opts: ClientOptions) {
     apiErr ??= new ApiClientError('unknown', 0, 'unknown', 'Request failed')
     if (apiErr.kind === 'unauthorized' && !retried) {
       const fresh = await freshToken(sentToken)
-      if (fresh) return requestBlob(path, signal, true, again)
+      if (fresh) return requestBlob(path, signal, true, again) // a refreshed token starts a budget of its own
     }
     // The quiet repeat of the request for the clip (not of the load into the `<audio>`: that has its own, in `loadRemote`).
     if (!again && signal?.aborted !== true && isRepeatable(apiErr, 'GET', undefined)) {
-      if (await pause(RETRY_DELAY_MS, signal)) return requestBlob(path, signal, retried, true)
+      // Nothing left of the budget after the pause: there is no second try, the error goes now.
+      if (until - Date.now() > RETRY_DELAY_MS && (await pause(RETRY_DELAY_MS, signal))) return requestBlob(path, signal, retried, true, until)
     }
     throw apiErr
   }
@@ -338,8 +341,9 @@ export function createApiClient(opts: ClientOptions) {
       request<T>(path, { method: 'POST', body, withAuth: false }),
     /**
      * Authenticated GET of a file (audio): the body as a `Blob`, or a {@link RemoteAudio} for a word on R2 (docs/26 §9.9).
-     * `path` may carry the `/api/twa` prefix, as `audio_url` does. Gives up after `BLOB_TIMEOUT_MS`, or when `signal` fires:
-     * a `network` error either way.
+     * `path` may carry the `/api/twa` prefix, as `audio_url` does. Gives up after `BLOB_TIMEOUT_MS` in all (the quiet repeat shares that budget), or
+     * when `signal` fires: a `network` error either way. A clip on R2 that the `<audio>` cannot load is tried once more after
+     * `REMOTE_PROBE_RETRY_MS` (the probe has its own time, on top).
      */
     getBlob: (path: string, signal?: AbortSignal) => requestBlob(path, signal),
     /** Fire-and-forget POST that survives the closing of the page (`keepalive`); no token refresh, no retry. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Domain\Cup\Exceptions\CupException;
+use App\Domain\Cup\Support\CupAccess;
 use App\Http\Resources\ApiErrorResource;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ final class EnsureCupAccess
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ((string) config('cup.access', 'off') === 'off') {
+        if (! CupAccess::enabled()) {
             $e = CupException::unavailable();
 
             return ApiErrorResource::respond($e->httpStatus(), $e->errorCode, $e->getMessage(), $e->details);

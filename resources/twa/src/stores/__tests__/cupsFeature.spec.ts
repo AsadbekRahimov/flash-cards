@@ -22,6 +22,7 @@ describe('cups store - the flag of /auth', () => {
     await store.load(true)
 
     expect(api.cups.list).not.toHaveBeenCalled()
+    expect(store.unavailable).toBe(true) // the state a 403 `cup_unavailable` leaves
     expect(store.running).toBeNull()
     expect(store.hasAny).toBe(false)
   })

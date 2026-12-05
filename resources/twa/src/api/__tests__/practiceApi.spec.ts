@@ -48,6 +48,9 @@ describe('api.practice', () => {
     await api.practice.answer(77, answer)
     await api.practice.replace(77, replace)
 
+    await api.practice.answer(77, answer, { retry: false })
+
+    expect(http.post).toHaveBeenNthCalledWith(3, '/practice/sessions/77/answer', answer, { retry: false })
     expect(http.post).toHaveBeenNthCalledWith(1, '/practice/sessions/77/answer', answer, { retry: true })
     expect(http.post).toHaveBeenNthCalledWith(2, '/practice/sessions/77/replace', replace, { retry: true })
   })

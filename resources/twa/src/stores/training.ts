@@ -22,6 +22,7 @@ import {
   type WordScore,
   type WordScoreDay,
 } from '@/api/types'
+import { MAX_TIME_SPENT_MS } from '@/composables/timeSpent'
 
 type Progress = { done: number; total: number }
 
@@ -163,9 +164,6 @@ export interface PendingAnswer {
   /** epoch ms of the first try */
   at: number
 }
-
-/** The server refuses (422) a `time_spent_ms` over this; a card left open longer, or a pending answer restored from storage, is cut to it. */
-export const MAX_TIME_SPENT_MS = 600_000
 
 const pendingKey = (sessionId: number): string => `training:pending-review:${sessionId}`
 

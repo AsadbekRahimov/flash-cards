@@ -85,7 +85,7 @@ export interface PracticeAudioOptions {
  * not used here and must not be (the dictation would be solved by the machine).
  *
  * - `load(url)` — fetch the clip of an element (once per URL; `force` loads it again, e.g. "Retry"). The state goes
- *   `loading` → `ready` | `failed`; a clip that does not come within 15 s (the client's limit) is `failed` too, so the
+ *   `loading` → `ready` | `failed`; a clip that does not come within 15 s (the client's limit, shared by its quiet repeat; a clip on R2 that cannot be loaded gets one more try after 1 s) is `failed` too, so the
  *   screen offers "Retry" / "Replace the task" instead of waiting for ever. A load that is overtaken by a newer one is
  *   dropped, and its request is stopped.
  * - `play()` — call it straight from the tap handler: the `<audio>` is created there, which keeps the gesture on iOS.

@@ -126,7 +126,8 @@ const BATTLE_READ = { ...READ, retry: false }
 const ACT = { timeoutMs: BATTLE_ACTION_TIMEOUT_MS }
 /**
  * `ACT` for a write that the server counts ONCE per `request_id` (a repeat returns the first result and changes nothing), so that the client
- * may send it a second time by itself after a lost connection or a 502 / 503 / 504 of the proxy (`RequestOptions.retry`). Only such writes.
+ * may send it a second time by itself after a lost connection or a 502 / 503 / 504 of the proxy (`RequestOptions.retry`). Only such writes;
+ * the list of them and of what is not repeated: docs/04 A.6 "Повтор запросов Mini App".
  */
 const ACT_ONCE = { ...ACT, retry: true }
 /** A read that has a rhythm of its own (a poll of the store): the client does not repeat it quietly. */
@@ -405,14 +406,14 @@ export const api = {
     /** Starts the clock of a timed game (no body); idempotent: a second call returns the same deadline. */
     start: (id: number) => client().post<PracticeSession>(`/practice/sessions/${id}/start`),
     /** One answer; a repeat with the same `request_id` returns the first result. */
-    answer: (id: number, body: PracticeAnswerRequest) =>
-      client().post<PracticeAnswerResponse>(`/practice/sessions/${id}/answer`, { ...body }, { retry: true }),
+    answer: (id: number, body: PracticeAnswerRequest, options: { retry?: boolean } = {}) =>
+      client().post<PracticeAnswerResponse>(`/practice/sessions/${id}/answer`, { ...body }, { retry: options.retry ?? true }),
     /** Swaps a dictation whose clip does not play, without a penalty (docs/16 §10.4). */
     replace: (id: number, body: PracticeReplaceRequest) =>
       client().post<PracticeSession>(`/practice/sessions/${id}/replace`, { ...body }, { retry: true }),
     /**
      * The clip of a dictation: `audioUrl` is the `audio_url` of the element; fetched with the token, played from a blob.
-     * Gives up after 15 s (a `network` error); `signal` stops it sooner - the screen was left, a newer clip is wanted.
+     * Gives up after 15 s in all, a quiet repeat of the request included (a `network` error; a clip on R2 that cannot be loaded into the `<audio>` is tried once more after 1 s, on top); `signal` stops it sooner - the screen was left, a newer clip is wanted.
      */
     audioBlob: (audioUrl: string, signal?: AbortSignal) => client().getBlob(audioUrl, signal),
   },
